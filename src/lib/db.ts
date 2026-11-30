@@ -25,8 +25,25 @@ import {
   DEFAULT_SITE_VISIBILITY,
   type SiteVisibilityConfig,
 } from "@/data/visibility";
+import {
+  DEFAULT_HERO_MEDIA,
+  type HeroMediaConfig,
+} from "@/data/heroMedia";
+import {
+  INITIAL_NOTIFICATIONS,
+  type PushSubscriptionRecord,
+  type SiteNotification,
+  type VapidKeyPair,
+} from "@/data/notifications";
 
 export { DEFAULT_SITE_VISIBILITY, type SiteVisibilityConfig };
+export { DEFAULT_HERO_MEDIA, type HeroMediaConfig };
+export {
+  INITIAL_NOTIFICATIONS,
+  type PushSubscriptionRecord,
+  type SiteNotification,
+  type VapidKeyPair,
+};
 
 export type UserRole = "superadmin" | "admin" | "user" | "calon_pengurus";
 
@@ -127,10 +144,14 @@ export interface DatabaseSchema {
   merchItems: MerchItem[];
   certificates: CertificateRecord[];
   siteVisibility: SiteVisibilityConfig;
+  heroMedia: HeroMediaConfig;
+  notifications: SiteNotification[];
+  pushSubscriptions: PushSubscriptionRecord[];
+  vapidKeys?: VapidKeyPair;
 }
 
-// Version 7: Tambah pendaftar proker, kas & keuangan, arsip notulensi, kalender agenda, merch BEKRAF, & sertifikat
-const CURRENT_SCHEMA_VERSION = 7;
+// Version 8: Tambah heroMedia (foto/video beranda), notifications, pushSubscriptions & vapidKeys untuk PWA Push
+const CURRENT_SCHEMA_VERSION = 8;
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString("hex");
@@ -277,6 +298,9 @@ function createSeedData(): DatabaseSchema {
     merchItems: [...initialMerchItems],
     certificates: [...initialCertificates],
     siteVisibility: { ...DEFAULT_SITE_VISIBILITY },
+    heroMedia: { ...DEFAULT_HERO_MEDIA },
+    notifications: [...INITIAL_NOTIFICATIONS],
+    pushSubscriptions: [],
   };
 }
 
@@ -456,6 +480,89 @@ function normalizeDb(parsed: Partial<DatabaseSchema>): {
       : { ...DEFAULT_SITE_VISIBILITY };
   if (!rawVis) needsPersist = true;
 
+  const rawHero = parsed.heroMedia;
+  const heroMedia: HeroMediaConfig =
+    rawHero && typeof rawHero === "object"
+      ? {
+          mediaType:
+            rawHero.mediaType === "video" || rawHero.mediaType === "youtube"
+              ? rawHero.mediaType
+              : "image",
+          url:
+            typeof rawHero.url === "string" && rawHero.url.trim()
+              ? rawHero.url.trim()
+              : DEFAULT_HERO_MEDIA.url,
+          posterUrl:
+            typeof rawHero.posterUrl === "string"
+              ? rawHero.posterUrl.trim()
+              : DEFAULT_HERO_MEDIA.posterUrl,
+          alt:
+            typeof rawHero.alt === "string" && rawHero.alt.trim()
+              ? rawHero.alt.trim()
+              : DEFAULT_HERO_MEDIA.alt,
+          showOverlay:
+            typeof rawHero.showOverlay === "boolean"
+              ? rawHero.showOverlay
+              : DEFAULT_HERO_MEDIA.showOverlay,
+          eyebrow:
+            typeof rawHero.eyebrow === "string"
+              ? rawHero.eyebrow.trim()
+              : DEFAULT_HERO_MEDIA.eyebrow,
+          title:
+            typeof rawHero.title === "string"
+              ? rawHero.title.trim()
+              : DEFAULT_HERO_MEDIA.title,
+          ctaLabel:
+            typeof rawHero.ctaLabel === "string"
+              ? rawHero.ctaLabel.trim()
+              : DEFAULT_HERO_MEDIA.ctaLabel,
+          ctaHref:
+            typeof rawHero.ctaHref === "string" && rawHero.ctaHref.trim()
+              ? rawHero.ctaHref.trim()
+              : DEFAULT_HERO_MEDIA.ctaHref,
+          autoplay:
+            typeof rawHero.autoplay === "boolean"
+              ? rawHero.autoplay
+              : DEFAULT_HERO_MEDIA.autoplay,
+          muted:
+            typeof rawHero.muted === "boolean"
+              ? rawHero.muted
+              : DEFAULT_HERO_MEDIA.muted,
+          loop:
+            typeof rawHero.loop === "boolean"
+              ? rawHero.loop
+              : DEFAULT_HERO_MEDIA.loop,
+          controls:
+            typeof rawHero.controls === "boolean"
+              ? rawHero.controls
+              : DEFAULT_HERO_MEDIA.controls,
+          updatedBy:
+            typeof rawHero.updatedBy === "string" ? rawHero.updatedBy : undefined,
+          updatedAt:
+            typeof rawHero.updatedAt === "string" ? rawHero.updatedAt : undefined,
+        }
+      : { ...DEFAULT_HERO_MEDIA };
+  if (!rawHero) needsPersist = true;
+
+  const notifications = Array.isArray(parsed.notifications)
+    ? parsed.notifications
+    : [...INITIAL_NOTIFICATIONS];
+  if (!Array.isArray(parsed.notifications)) needsPersist = true;
+
+  const pushSubscriptions = Array.isArray(parsed.pushSubscriptions)
+    ? parsed.pushSubscriptions
+    : [];
+  if (!Array.isArray(parsed.pushSubscriptions)) needsPersist = true;
+
+  const vapidKeys =
+    parsed.vapidKeys &&
+    typeof parsed.vapidKeys.publicKey === "string" &&
+    typeof parsed.vapidKeys.privateKey === "string" &&
+    parsed.vapidKeys.publicKey &&
+    parsed.vapidKeys.privateKey
+      ? parsed.vapidKeys
+      : undefined;
+
   return {
     db: {
       schemaVersion: CURRENT_SCHEMA_VERSION,
@@ -474,6 +581,10 @@ function normalizeDb(parsed: Partial<DatabaseSchema>): {
       merchItems,
       certificates,
       siteVisibility,
+      heroMedia,
+      notifications,
+      pushSubscriptions,
+      vapidKeys,
     },
     needsPersist,
   };
@@ -497,7 +608,10 @@ function isCacheValid(cache: DatabaseSchema | null): cache is DatabaseSchema {
       Array.isArray(cache.agendas) &&
       Array.isArray(cache.merchItems) &&
       Array.isArray(cache.certificates) &&
-      Boolean(cache.siteVisibility)
+      Boolean(cache.siteVisibility) &&
+      Boolean(cache.heroMedia) &&
+      Array.isArray(cache.notifications) &&
+      Array.isArray(cache.pushSubscriptions)
   );
 }
 
@@ -518,12 +632,13 @@ export async function readDb(): Promise<DatabaseSchema> {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<DatabaseSchema>;
 
-      // Graceful upgrade & self-healing normalization for v3..v7 files
+      // Graceful upgrade & self-healing normalization for v3..v8 files
       if (
         (parsed.schemaVersion === 3 ||
           parsed.schemaVersion === 4 ||
           parsed.schemaVersion === 5 ||
           parsed.schemaVersion === 6 ||
+          parsed.schemaVersion === 7 ||
           parsed.schemaVersion === CURRENT_SCHEMA_VERSION) &&
         Array.isArray(parsed.pengurus)
       ) {

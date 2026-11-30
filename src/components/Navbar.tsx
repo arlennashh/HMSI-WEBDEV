@@ -18,6 +18,7 @@ import { HmsiLogo } from "@/components/Logo";
 import { useMacDialog } from "@/components/MacDialogProvider";
 import { useTheme } from "@/components/ThemeProvider";
 import { isHrefHidden, useVisibility } from "@/components/VisibilityProvider";
+import { NotificationBell } from "@/components/NotificationBell";
 
 const ALL_NAV_ITEMS = [
   { label: "Beranda", href: "/" },
@@ -205,6 +206,8 @@ export function Navbar() {
 
           {/* Desktop Right Actions */}
           <div className="hidden xl:flex items-center gap-2 shrink-0">
+            <NotificationBell />
+
             <button
               type="button"
               onClick={(e) => toggleDark(e)}
@@ -279,6 +282,8 @@ export function Navbar() {
 
           {/* Mobile / Tablet Actions */}
           <div className="flex xl:hidden items-center gap-1.5 sm:gap-2 shrink-0">
+            <NotificationBell />
+
             <button
               type="button"
               onClick={(e) => toggleDark(e)}

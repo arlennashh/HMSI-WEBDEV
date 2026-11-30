@@ -14,16 +14,18 @@ import {
 } from "lucide-react";
 import { siteConfig } from "@/data/site";
 import { bidangList } from "@/data/bidang";
-import { DEFAULT_SITE_VISIBILITY, readDb } from "@/lib/db";
+import { DEFAULT_HERO_MEDIA, DEFAULT_SITE_VISIBILITY, readDb } from "@/lib/db";
 import { SectionHeader } from "@/components/SectionHeader";
 import { BidangIcon } from "@/components/BidangIcon";
 import { MacWindowHeader } from "@/components/MacWindowHeader";
+import { HeroMediaShowcase } from "@/components/HeroMediaShowcase";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const db = await readDb();
   const vis = db.siteVisibility ?? DEFAULT_SITE_VISIBILITY;
+  const heroMedia = db.heroMedia ?? DEFAULT_HERO_MEDIA;
   const featuredPrograms = vis.hideProker ? [] : db.programs.slice(0, 3);
   const featuredMerch = vis.hideMerch ? [] : (db.merchItems ?? []).slice(0, 3);
   const latestNews = vis.hideBerita ? [] : db.news.slice(0, 3);
@@ -136,39 +138,10 @@ export default async function HomePage() {
                 />
 
                 <div className="p-3">
-                  <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-violet-100/40 ring-1 ring-white/80">
-                    <img
-                      src="/images/hero-hmsi.jpg"
-                      alt="Kolaborasi mahasiswa Himpunan Mahasiswa Sistem Informasi USB YPKP Bandung"
-                      className="h-full w-full object-cover"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-violet-950/60 via-transparent to-transparent" />
-
-                    {/* Floating Liquid Glass HUD inside window */}
-                    <div className="absolute bottom-3.5 left-3.5 right-3.5 flex items-end justify-between gap-3">
-                      <div className="rounded-2xl border border-white/30 bg-violet-950/75 px-4 py-2.5 text-white shadow-lg">
-                        <p className="font-mono text-[10px] uppercase tracking-wider text-violet-200">
-                          {vis.hideProker
-                            ? `Portal Resmi · ${siteConfig.shortCampus}`
-                            : "Agenda Terdekat · PSDM"}
-                        </p>
-                        <p className="mt-0.5 text-sm font-semibold">
-                          {vis.hideProker
-                            ? `${siteConfig.fullName} ${siteConfig.cabinet}`
-                            : "Pelatihan & Workshop Kompetensi SI 2026"}
-                        </p>
-                      </div>
-                      {!vis.hideProker && (
-                        <Link
-                          href="/proker"
-                          className="hidden sm:inline-flex shrink-0 items-center gap-1 rounded-full border border-white/70 bg-white/92 px-3.5 py-2 text-xs font-semibold text-violet-900 transition-colors hover:bg-white"
-                        >
-                          Detail
-                          <ChevronRight className="h-3.5 w-3.5" />
-                        </Link>
-                      )}
-                    </div>
-                  </div>
+                  <HeroMediaShowcase
+                    media={heroMedia}
+                    hideProker={vis.hideProker}
+                  />
 
                   {/* macOS Bottom Status Pill */}
                   <div className="mt-3 flex items-center justify-between rounded-2xl bg-white/55 px-4 py-2.5 text-xs border border-white/75">

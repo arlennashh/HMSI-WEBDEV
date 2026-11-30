@@ -2,7 +2,12 @@ import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
-import { DEFAULT_SITE_VISIBILITY, readDb, sanitizePengurus } from "@/lib/db";
+import {
+  DEFAULT_HERO_MEDIA,
+  DEFAULT_SITE_VISIBILITY,
+  readDb,
+  sanitizePengurus,
+} from "@/lib/db";
 import { PortalClient } from "@/components/PortalClient";
 
 export const metadata: Metadata = {
@@ -32,6 +37,14 @@ export default async function PortalPage() {
     ? (db.entries ?? []).filter((e) => e.userId === user.id)
     : db.entries ?? [];
 
+  const subs = db.pushSubscriptions ?? [];
+  const subscriberStats = {
+    total: subs.length,
+    android: subs.filter((s) => s.platform === "android").length,
+    ios: subs.filter((s) => s.platform === "ios").length,
+    desktop: subs.filter((s) => s.platform === "desktop").length,
+  };
+
   return (
     <PortalClient
       currentUser={user}
@@ -50,6 +63,9 @@ export default async function PortalPage() {
       initialMerch={isCalon ? [] : db.merchItems ?? []}
       initialCertificates={isCalon ? [] : db.certificates ?? []}
       initialVisibility={db.siteVisibility ?? DEFAULT_SITE_VISIBILITY}
+      initialHeroMedia={db.heroMedia ?? DEFAULT_HERO_MEDIA}
+      initialNotifications={isCalon ? [] : db.notifications ?? []}
+      initialSubscriberStats={subscriberStats}
     />
   );
 }

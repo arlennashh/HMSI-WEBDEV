@@ -18,6 +18,8 @@ import { MobileGlassDock } from "@/components/MobileGlassDock";
 import { DesktopMacDock } from "@/components/DesktopMacDock";
 import { TopNavProgress } from "@/components/TopNavProgress";
 import { VisibilityProvider } from "@/components/VisibilityProvider";
+import { PwaNotificationProvider } from "@/components/PwaNotificationProvider";
+import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
 import { siteConfig } from "@/data/site";
 import { DEFAULT_SITE_VISIBILITY, readDb } from "@/lib/db";
 
@@ -106,14 +108,17 @@ export default async function RootLayout({
         <ThemeProvider>
           <VisibilityProvider initialVisibility={initialVisibility}>
             <MacDialogProvider>
-              <TopNavProgress />
-              <MacMenuBar />
-              <Navbar />
-              <main className="flex-1">{children}</main>
-              <Footer />
-              <MobileGlassDock />
-              <DesktopMacDock />
-              <MacSpotlight />
+              <PwaNotificationProvider>
+                <TopNavProgress />
+                <MacMenuBar />
+                <Navbar />
+                <main className="flex-1">{children}</main>
+                <Footer />
+                <MobileGlassDock />
+                <DesktopMacDock />
+                <MacSpotlight />
+                <PwaInstallPrompt />
+              </PwaNotificationProvider>
             </MacDialogProvider>
           </VisibilityProvider>
         </ThemeProvider>

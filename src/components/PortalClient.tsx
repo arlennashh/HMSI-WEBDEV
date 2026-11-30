@@ -32,6 +32,7 @@ import {
   FileSpreadsheet,
   Briefcase,
   EyeOff,
+  BellRing,
 } from "lucide-react";
 import type {
   AttendanceEntry,
@@ -45,6 +46,8 @@ import {
   DEFAULT_SITE_VISIBILITY,
   type SiteVisibilityConfig,
 } from "@/data/visibility";
+import { DEFAULT_HERO_MEDIA, type HeroMediaConfig } from "@/data/heroMedia";
+import type { SiteNotification } from "@/data/notifications";
 import type { NewsArticle } from "@/data/news";
 import type { Program } from "@/data/programs";
 import type { GalleryItem } from "@/data/gallery";
@@ -133,6 +136,21 @@ const VisibilityControlPanel = dynamic(
   }
 );
 
+const NotificationManagerPanel = dynamic(
+  () =>
+    import("@/components/NotificationManagerPanel").then(
+      (m) => m.NotificationManagerPanel
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="rounded-2xl liquid-glass-subtle p-8 text-center text-xs text-slate-500">
+        Memuat panel broadcast notifikasi...
+      </div>
+    ),
+  }
+);
+
 interface PortalClientProps {
   currentUser: SafePengurus;
   initialPengurus: SafePengurus[];
@@ -150,6 +168,14 @@ interface PortalClientProps {
   initialMerch?: MerchItem[];
   initialCertificates?: CertificateRecord[];
   initialVisibility?: SiteVisibilityConfig;
+  initialHeroMedia?: HeroMediaConfig;
+  initialNotifications?: SiteNotification[];
+  initialSubscriberStats?: {
+    total: number;
+    android: number;
+    ios: number;
+    desktop: number;
+  };
 }
 
 type PortalTab =
@@ -157,6 +183,7 @@ type PortalTab =
   | "login-qr"
   | "pengurus"
   | "org"
+  | "notifikasi"
   | "cms"
   | "visibilitas"
   | "profil"
@@ -274,6 +301,9 @@ export function PortalClient({
   initialMerch = [],
   initialCertificates = [],
   initialVisibility = DEFAULT_SITE_VISIBILITY,
+  initialHeroMedia = DEFAULT_HERO_MEDIA,
+  initialNotifications = [],
+  initialSubscriberStats = { total: 0, android: 0, ios: 0, desktop: 0 },
 }: PortalClientProps) {
   const { confirmAction, notify } = useMacDialog();
   const [currentUser, setCurrentUser] = useState<SafePengurus>(initialUser);
@@ -1208,6 +1238,15 @@ export function PortalClient({
                         value: "org" as const,
                         label: "Organisasi",
                         icon: <Briefcase className="h-3.5 w-3.5 shrink-0" />,
+                      },
+                    ]
+                  : []),
+                ...(isAdminOrAbove
+                  ? [
+                      {
+                        value: "notifikasi" as const,
+                        label: "Notifikasi & Push",
+                        icon: <BellRing className="h-3.5 w-3.5 shrink-0" />,
                       },
                     ]
                   : []),
@@ -2461,6 +2500,17 @@ export function PortalClient({
           </div>
         )}
 
+        {/* TAB 3B: BROADCAST NOTIFIKASI & PUSH (ADMIN / SUPERADMIN) */}
+        {tab === "notifikasi" && isAdminOrAbove && (
+          <div key="tab-notifikasi" className="tab-panel-enter p-5 sm:p-8">
+            <NotificationManagerPanel
+              initialNotifications={initialNotifications}
+              initialSubscriberStats={initialSubscriberStats}
+              onNotice={showNotice}
+            />
+          </div>
+        )}
+
         {/* TAB 4: KELOLA KONTEN CMS (SUPERADMIN ONLY) */}
         {tab === "cms" && isSuperadmin && (
           <div key="tab-cms" className="tab-panel-enter p-5 sm:p-8">
@@ -2469,6 +2519,7 @@ export function PortalClient({
               initialPrograms={initialPrograms}
               initialGallery={initialGallery}
               initialAspirations={initialAspirations}
+              initialHeroMedia={initialHeroMedia}
               onNotice={showNotice}
             />
           </div>

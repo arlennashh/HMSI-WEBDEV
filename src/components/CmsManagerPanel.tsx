@@ -17,33 +17,38 @@ import {
   Eye,
   EyeOff,
   Save,
+  Film,
 } from "lucide-react";
 import type { NewsArticle, NewsCategory } from "@/data/news";
 import type { Program, ProgramStatus } from "@/data/programs";
 import type { GalleryCategory, GalleryItem } from "@/data/gallery";
 import type { AspirationStatus, PublicAspiration } from "@/data/aspirations";
+import { DEFAULT_HERO_MEDIA, type HeroMediaConfig } from "@/data/heroMedia";
 import { useMacDialog } from "@/components/MacDialogProvider";
 import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
+import { HeroMediaEditor } from "@/components/HeroMediaEditor";
 
 interface CmsManagerPanelProps {
   initialNews?: NewsArticle[];
   initialPrograms?: Program[];
   initialGallery?: GalleryItem[];
   initialAspirations?: PublicAspiration[];
+  initialHeroMedia?: HeroMediaConfig;
   onNotice: (type: "ok" | "err", text: string) => void;
 }
 
-type CmsSection = "berita" | "proker" | "galeri" | "aspirasi";
+type CmsSection = "hero" | "berita" | "proker" | "galeri" | "aspirasi";
 
 export function CmsManagerPanel({
   initialNews = [],
   initialPrograms = [],
   initialGallery = [],
   initialAspirations = [],
+  initialHeroMedia = DEFAULT_HERO_MEDIA,
   onNotice,
 }: CmsManagerPanelProps) {
   const { confirmAction } = useMacDialog();
-  const [section, setSection] = useState<CmsSection>("berita");
+  const [section, setSection] = useState<CmsSection>("hero");
   const [news, setNews] = useState<NewsArticle[]>(() =>
     Array.isArray(initialNews) ? initialNews : []
   );
@@ -511,6 +516,11 @@ export function CmsManagerPanel({
           ariaLabel="Pilih Jenis Konten CMS"
           options={[
             {
+              value: "hero",
+              label: "Beranda (Foto/Video)",
+              icon: <Film className="h-3.5 w-3.5" />,
+            },
+            {
               value: "berita",
               label: `Berita (${news.length})`,
               icon: <FileText className="h-3.5 w-3.5" />,
@@ -533,7 +543,7 @@ export function CmsManagerPanel({
           ]}
         />
 
-        {section !== "aspirasi" && (
+        {section !== "aspirasi" && section !== "hero" && (
           <button
             type="button"
             onClick={() => {
@@ -553,6 +563,14 @@ export function CmsManagerPanel({
           </button>
         )}
       </div>
+
+      {/* SECTION: MEDIA BERANDA (HERO FOTO / VIDEO) */}
+      {section === "hero" && (
+        <HeroMediaEditor
+          initialHeroMedia={initialHeroMedia}
+          onNotice={onNotice}
+        />
+      )}
 
       {/* SECTION: BERITA */}
       {section === "berita" && (
