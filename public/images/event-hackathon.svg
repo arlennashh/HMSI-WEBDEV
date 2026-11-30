@@ -1,0 +1,58 @@
+<svg width="1280" height="720" viewBox="0 0 1280 720" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg-hk" x1="0" y1="0" x2="1280" y2="720" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1E1038"/>
+      <stop offset="0.55" stop-color="#3B1678"/>
+      <stop offset="1" stop-color="#1E1B4B"/>
+    </linearGradient>
+    <linearGradient id="glass-hk" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#FFFFFF" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.04"/>
+    </linearGradient>
+    <pattern id="grid-hk" x="0" y="0" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#C4B5FD" stroke-opacity="0.12" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="720" fill="url(#bg-hk)"/>
+  <rect width="1280" height="720" fill="url(#grid-hk)"/>
+  <circle cx="640" cy="360" r="290" fill="#8B5CF6" fill-opacity="0.22"/>
+  <circle cx="980" cy="180" r="180" fill="#A855F7" fill-opacity="0.18"/>
+
+  <!-- Network Connection Lines -->
+  <path d="M290 250 L640 360 L990 230" stroke="#A78BFA" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="6 6"/>
+  <path d="M290 480 L640 360 L990 490" stroke="#A78BFA" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="6 6"/>
+
+  <!-- Central Enterprise / Innovation Hexagon Hub -->
+  <path d="M640 160 L813 260 V460 L640 560 L467 460 V260 L640 160Z" fill="url(#glass-hk)" stroke="#C4B5FD" stroke-opacity="0.45" stroke-width="2"/>
+  <path d="M640 218 L763 289 V431 L640 502 L517 431 V289 L640 218Z" fill="#4C1D95" fill-opacity="0.6" stroke="#DDD6FE" stroke-opacity="0.6" stroke-width="2"/>
+  <path d="M595 315 V405 M685 315 V405 M595 360 H685" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="595" cy="315" r="9" fill="#DDD6FE"/>
+  <circle cx="685" cy="315" r="9" fill="#DDD6FE"/>
+  <circle cx="640" cy="360" r="11" fill="#FFFFFF"/>
+  <circle cx="595" cy="405" r="9" fill="#DDD6FE"/>
+  <circle cx="685" cy="405" r="9" fill="#DDD6FE"/>
+
+  <!-- Floating System Cards (Left & Right) -->
+  <rect x="130" y="180" width="250" height="132" rx="18" fill="url(#glass-hk)" stroke="#C4B5FD" stroke-opacity="0.35" stroke-width="1.5"/>
+  <circle cx="170" cy="220" r="14" fill="#8B5CF6"/>
+  <rect x="198" y="212" width="130" height="12" rx="6" fill="#FFFFFF" fill-opacity="0.9"/>
+  <rect x="156" y="254" width="190" height="10" rx="5" fill="#DDD6FE" fill-opacity="0.45"/>
+  <rect x="156" y="276" width="140" height="10" rx="5" fill="#DDD6FE" fill-opacity="0.3"/>
+
+  <rect x="130" y="410" width="250" height="132" rx="18" fill="url(#glass-hk)" stroke="#C4B5FD" stroke-opacity="0.35" stroke-width="1.5"/>
+  <rect x="156" y="446" width="42" height="58" rx="8" fill="#A78BFA" fill-opacity="0.5"/>
+  <rect x="210" y="468" width="42" height="36" rx="8" fill="#8B5CF6" fill-opacity="0.7"/>
+  <rect x="264" y="432" width="42" height="72" rx="8" fill="#DDD6FE"/>
+  <rect x="318" y="454" width="42" height="50" rx="8" fill="#7C3AED"/>
+
+  <rect x="900" y="180" width="250" height="132" rx="18" fill="url(#glass-hk)" stroke="#C4B5FD" stroke-opacity="0.35" stroke-width="1.5"/>
+  <rect x="926" y="212" width="90" height="22" rx="11" fill="#7C3AED"/>
+  <rect x="926" y="250" width="188" height="10" rx="5" fill="#FFFFFF" fill-opacity="0.75"/>
+  <rect x="926" y="272" width="142" height="10" rx="5" fill="#DDD6FE" fill-opacity="0.4"/>
+
+  <rect x="900" y="410" width="250" height="132" rx="18" fill="url(#glass-hk)" stroke="#C4B5FD" stroke-opacity="0.35" stroke-width="1.5"/>
+  <circle cx="942" cy="450" r="14" fill="#DDD6FE"/>
+  <rect x="970" y="442" width="140" height="12" rx="6" fill="#FFFFFF" fill-opacity="0.85"/>
+  <rect x="926" y="484" width="196" height="10" rx="5" fill="#A78BFA" fill-opacity="0.55"/>
+  <rect x="926" y="506" width="120" height="10" rx="5" fill="#DDD6FE" fill-opacity="0.35"/>
+</svg>
