@@ -42,12 +42,26 @@ export interface PushBroadcastResult {
   total: number;
 }
 
-export async function sendPushToAllSubscribers(
-  payload: PushBroadcastPayload
+/**
+ * Send Web Push only to logged-in subscribers.
+ * If `targetUserIds` is provided (non-null), only subscribers whose `userId`
+ * is in `targetUserIds` receive the push.
+ */
+export async function sendPushToSubscribers(
+  payload: PushBroadcastPayload,
+  targetUserIds: Set<string> | null = null
 ): Promise<PushBroadcastResult> {
   const db = await readDb();
-  const subscribers = db.pushSubscriptions ?? [];
-  if (subscribers.length === 0) {
+  const allSubscribers = db.pushSubscriptions ?? [];
+
+  // Notifications are strictly for logged-in users
+  const eligible = allSubscribers.filter((sub) => {
+    if (!sub.userId) return false;
+    if (targetUserIds && !targetUserIds.has(sub.userId)) return false;
+    return true;
+  });
+
+  if (eligible.length === 0) {
     return { sent: 0, failed: 0, removed: 0, total: 0 };
   }
 
@@ -58,7 +72,7 @@ export async function sendPushToAllSubscribers(
     id: payload.id,
     title: payload.title,
     body: payload.body,
-    url: payload.url || "/",
+    url: payload.url || "/portal",
     category: payload.category || "Pengumuman",
     badgeCount: payload.badgeCount ?? 1,
     icon: "/images/logo-hmsi.png",
@@ -70,7 +84,7 @@ export async function sendPushToAllSubscribers(
   let failed = 0;
 
   await Promise.allSettled(
-    subscribers.map(async (sub) => {
+    eligible.map(async (sub) => {
       try {
         await webpush.sendNotification(
           {
@@ -95,7 +109,7 @@ export async function sendPushToAllSubscribers(
   );
 
   if (staleEndpoints.size > 0) {
-    db.pushSubscriptions = subscribers.filter(
+    db.pushSubscriptions = allSubscribers.filter(
       (s) => !staleEndpoints.has(s.endpoint)
     );
     await writeDb(db);
@@ -105,6 +119,6 @@ export async function sendPushToAllSubscribers(
     sent,
     failed,
     removed: staleEndpoints.size,
-    total: subscribers.length,
+    total: eligible.length,
   };
 }

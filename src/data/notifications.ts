@@ -5,6 +5,8 @@ export type NotificationCategory =
   | "Rapat"
   | "Sistem";
 
+export type NotificationTargetType = "all" | "bidang" | "role" | "users";
+
 export interface SiteNotification {
   id: string;
   title: string;
@@ -14,6 +16,12 @@ export interface SiteNotification {
   createdBy: string;
   createdAt: string;
   pushedCount?: number;
+  targetType?: NotificationTargetType;
+  targetBidang?: string[];
+  targetRoles?: string[];
+  targetUserIds?: string[];
+  targetLabel?: string;
+  dismissedBy?: string[];
 }
 
 export type DevicePlatform = "android" | "ios" | "desktop" | "other";
@@ -37,25 +45,46 @@ export interface VapidKeyPair {
   privateKey: string;
 }
 
+export function isNotificationTargetedToUser(
+  notif: SiteNotification,
+  user: { id: string; bidang: string; role: string }
+): boolean {
+  const targetType = notif.targetType ?? "all";
+  if (targetType === "all") return true;
+  if (targetType === "bidang") {
+    return Array.isArray(notif.targetBidang) && notif.targetBidang.includes(user.bidang);
+  }
+  if (targetType === "role") {
+    return Array.isArray(notif.targetRoles) && notif.targetRoles.includes(user.role);
+  }
+  if (targetType === "users") {
+    return Array.isArray(notif.targetUserIds) && notif.targetUserIds.includes(user.id);
+  }
+  return true;
+}
+
+export function isNotificationVisibleToUser(
+  notif: SiteNotification,
+  user: { id: string; bidang: string; role: string }
+): boolean {
+  if (Array.isArray(notif.dismissedBy) && notif.dismissedBy.includes(user.id)) {
+    return false;
+  }
+  return isNotificationTargetedToUser(notif, user);
+}
+
 export const INITIAL_NOTIFICATIONS: SiteNotification[] = [
   {
     id: "notif-welcome-pwa",
     title: "Website HMSI Kini Mendukung Mode Aplikasi & Notifikasi",
     body: "Pasang website HMSI USB YPKP ke Layar Utama Android/iOS dan aktifkan notifikasi agar tidak ketinggalan info proker, rapat, dan pengumuman terbaru.",
     category: "Sistem",
-    url: "/",
+    url: "/portal",
     createdBy: "Tim WebDev HMSI",
     createdAt: "2026-03-01T08:00:00.000Z",
     pushedCount: 0,
-  },
-  {
-    id: "notif-proker-2026",
-    title: "Pendaftaran Program Kerja HMSI 2026–2027 Dibuka",
-    body: "Cek jadwal pelatihan, workshop kompetensi Sistem Informasi, dan agenda bidang kerja di halaman Program Kerja.",
-    category: "Proker",
-    url: "/proker",
-    createdBy: "Bidang PSDM",
-    createdAt: "2026-03-05T09:30:00.000Z",
-    pushedCount: 0,
+    targetType: "all",
+    targetLabel: "Semua Pengurus",
+    dismissedBy: [],
   },
 ];

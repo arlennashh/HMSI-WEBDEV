@@ -33,6 +33,7 @@ import {
   Briefcase,
   EyeOff,
   BellRing,
+  Activity,
 } from "lucide-react";
 import type {
   AttendanceEntry,
@@ -151,6 +152,19 @@ const NotificationManagerPanel = dynamic(
   }
 );
 
+const ActiveUsersPanel = dynamic(
+  () =>
+    import("@/components/ActiveUsersPanel").then((m) => m.ActiveUsersPanel),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="rounded-2xl liquid-glass-subtle p-8 text-center text-xs text-slate-500">
+        Memuat pantauan pengguna aktif...
+      </div>
+    ),
+  }
+);
+
 interface PortalClientProps {
   currentUser: SafePengurus;
   initialPengurus: SafePengurus[];
@@ -184,6 +198,7 @@ type PortalTab =
   | "pengurus"
   | "org"
   | "notifikasi"
+  | "aktif"
   | "cms"
   | "visibilitas"
   | "profil"
@@ -316,6 +331,9 @@ export function PortalClient({
   const [selectedSessionId, setSelectedSessionId] = useState<string>(
     initialSessions[0]?.id ?? ""
   );
+  const [sessionTimeFilter, setSessionTimeFilter] = useState<
+    "all" | "upcoming" | "past"
+  >("all");
   const [statusFilter, setStatusFilter] = useState<"SEMUA" | AttendanceStatus>("SEMUA");
   const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -392,9 +410,48 @@ export function PortalClient({
     [notify]
   );
 
+  const getSessionStartMs = useCallback((s: AttendanceSession) => {
+    const start = s.startTime || "00:00";
+    const parsed = new Date(`${s.date}T${start}:00+07:00`).getTime();
+    return Number.isNaN(parsed) ? 0 : parsed;
+  }, []);
+
+  const isSessionPast = useCallback((s: AttendanceSession) => {
+    if (s.isOpen) return false;
+    const end = s.endTime || "23:59";
+    const endMs = new Date(`${s.date}T${end}:00+07:00`).getTime();
+    if (Number.isNaN(endMs)) return false;
+    return endMs < Date.now();
+  }, []);
+
+  const upcomingSessions = useMemo(
+    () =>
+      sessions
+        .filter((s) => !isSessionPast(s))
+        .sort((a, b) => getSessionStartMs(a) - getSessionStartMs(b)),
+    [sessions, isSessionPast, getSessionStartMs]
+  );
+
+  const pastSessions = useMemo(
+    () =>
+      sessions
+        .filter((s) => isSessionPast(s))
+        .sort((a, b) => getSessionStartMs(b) - getSessionStartMs(a)),
+    [sessions, isSessionPast, getSessionStartMs]
+  );
+
+  const filteredSessions = useMemo(() => {
+    if (sessionTimeFilter === "upcoming") return upcomingSessions;
+    if (sessionTimeFilter === "past") return pastSessions;
+    return sessions;
+  }, [sessionTimeFilter, upcomingSessions, pastSessions, sessions]);
+
   const selectedSession = useMemo(
-    () => sessions.find((s) => s.id === selectedSessionId) ?? sessions[0] ?? null,
-    [sessions, selectedSessionId]
+    () =>
+      filteredSessions.find((s) => s.id === selectedSessionId) ??
+      filteredSessions[0] ??
+      null,
+    [filteredSessions, selectedSessionId]
   );
 
   // Fetch & auto-rotate Attendance Barcode every 30 seconds for Admin/Superadmin
@@ -1253,6 +1310,11 @@ export function PortalClient({
                 ...(isSuperadmin
                   ? [
                       {
+                        value: "aktif" as const,
+                        label: "Pengguna Aktif",
+                        icon: <Activity className="h-3.5 w-3.5 shrink-0" />,
+                      },
+                      {
                         value: "cms" as const,
                         label: "Kelola Konten",
                         icon: <FileEdit className="h-3.5 w-3.5 shrink-0" />,
@@ -1561,71 +1623,140 @@ export function PortalClient({
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                {/* Left Session List */}
-                <div className="space-y-3 lg:col-span-4">
-                  {sessions.map((ses) => {
-                    const active = selectedSession?.id === ses.id;
-                    const count = entries.filter((e) => e.sessionId === ses.id).length;
-                    return (
+              <div className="space-y-4">
+                {/* Filter Waktu Sesi Absensi: Semua / Yang Akan Datang / Yang Sudah Terlewat */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[
+                      {
+                        value: "all" as const,
+                        label: `Semua (${sessions.length})`,
+                      },
+                      {
+                        value: "upcoming" as const,
+                        label: `Yang Akan Datang (${upcomingSessions.length})`,
+                      },
+                      {
+                        value: "past" as const,
+                        label: `Yang Sudah Terlewat (${pastSessions.length})`,
+                      },
+                    ].map((opt) => (
                       <button
-                        key={ses.id}
+                        key={opt.value}
                         type="button"
-                        onClick={() => {
-                          setSelectedSessionId(ses.id);
-                          setStatusFilter("SEMUA");
-                        }}
-                        className={`w-full rounded-2xl p-4 text-left transition-all ${
-                          active
+                        onClick={() => setSessionTimeFilter(opt.value)}
+                        className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                          sessionTimeFilter === opt.value
                             ? "btn-purple-glass"
-                            : "liquid-glass liquid-hover text-slate-900"
+                            : "liquid-glass text-slate-700 hover:text-violet-800"
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold ${
-                              active
-                                ? "bg-white/20 text-white"
-                                : "bg-violet-600/12 text-violet-800"
-                            }`}
-                          >
-                            {ses.type} · {ses.bidang}
-                          </span>
-                          <span
-                            className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
-                              ses.isOpen
-                                ? active
-                                  ? "bg-emerald-400/25 text-emerald-100"
-                                  : "bg-emerald-100 text-emerald-800"
-                                : active
-                                ? "bg-white/15 text-violet-200"
-                                : "bg-slate-200 text-slate-600"
-                            }`}
-                          >
-                            {ses.isOpen ? "Dibuka" : "Ditutup"}
-                          </span>
-                        </div>
-                        <h3 className="mt-2.5 text-sm font-bold leading-snug">
-                          {ses.title}
-                        </h3>
-                        <p
-                          className={`mt-1 text-xs ${
-                            active ? "text-violet-100/85" : "text-slate-500"
-                          }`}
-                        >
-                          {ses.date} · {ses.timeRange}
-                        </p>
-                        <p
-                          className={`mt-1 font-mono text-[10px] ${
-                            active ? "text-violet-200" : "text-amber-700"
-                          }`}
-                        >
-                          Batas terlambat: {ses.lateAfter} WIB · {count} Tercatat
-                        </p>
+                        {opt.label}
                       </button>
-                    );
-                  })}
+                    ))}
+                  </div>
+                  <span className="font-mono text-[11px] text-slate-500">
+                    {sessionTimeFilter === "upcoming"
+                      ? "Diurutkan dari jadwal terdekat"
+                      : sessionTimeFilter === "past"
+                      ? "Diurutkan dari yang terbaru terlewat"
+                      : "Menampilkan seluruh sesi absensi"}
+                  </span>
                 </div>
+
+                {filteredSessions.length === 0 ? (
+                  <div className="liquid-glass rounded-3xl p-8 text-center">
+                    <p className="text-sm font-bold text-slate-800">
+                      {sessionTimeFilter === "upcoming"
+                        ? "Tidak ada sesi absensi yang akan datang."
+                        : "Belum ada sesi absensi yang sudah terlewat."}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Pilih filter lain untuk melihat daftar sesi lainnya.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                    {/* Left Session List */}
+                    <div className="space-y-3 lg:col-span-4">
+                      {filteredSessions.map((ses) => {
+                        const active = selectedSession?.id === ses.id;
+                        const count = entries.filter((e) => e.sessionId === ses.id).length;
+                        const past = isSessionPast(ses);
+                        return (
+                          <button
+                            key={ses.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedSessionId(ses.id);
+                              setStatusFilter("SEMUA");
+                            }}
+                            className={`w-full rounded-2xl p-4 text-left transition-all ${
+                              active
+                                ? "btn-purple-glass"
+                                : "liquid-glass liquid-hover text-slate-900"
+                            }`}
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold ${
+                                  active
+                                    ? "bg-white/20 text-white"
+                                    : "bg-violet-600/12 text-violet-800"
+                                }`}
+                              >
+                                {ses.type} · {ses.bidang}
+                              </span>
+                              <div className="flex items-center gap-1">
+                                <span
+                                  className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                                    past
+                                      ? active
+                                        ? "bg-white/15 text-violet-200"
+                                        : "bg-slate-200/80 text-slate-600"
+                                      : active
+                                      ? "bg-sky-400/25 text-sky-100"
+                                      : "bg-sky-100 text-sky-800"
+                                  }`}
+                                >
+                                  {past ? "Terlewat" : "Akan Datang"}
+                                </span>
+                                <span
+                                  className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                                    ses.isOpen
+                                      ? active
+                                        ? "bg-emerald-400/25 text-emerald-100"
+                                        : "bg-emerald-100 text-emerald-800"
+                                      : active
+                                      ? "bg-white/15 text-violet-200"
+                                      : "bg-slate-200 text-slate-600"
+                                  }`}
+                                >
+                                  {ses.isOpen ? "Dibuka" : "Ditutup"}
+                                </span>
+                              </div>
+                            </div>
+                            <h3 className="mt-2.5 text-sm font-bold leading-snug">
+                              {ses.title}
+                            </h3>
+                            <p
+                              className={`mt-1 text-xs ${
+                                active ? "text-violet-100/85" : "text-slate-500"
+                              }`}
+                            >
+                              {ses.date} · {ses.timeRange}
+                            </p>
+                            <p
+                              className={`mt-1 font-mono text-[10px] ${
+                                active ? "text-violet-200" : "text-amber-700"
+                              }`}
+                            >
+                              Batas terlambat: {ses.lateAfter} WIB · {count} Tercatat
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
 
                 {/* Right Selected Session Inspector */}
                 {selectedSession && (
@@ -1977,6 +2108,8 @@ export function PortalClient({
                         </>
                       )}
                     </div>
+                  </div>
+                )}
                   </div>
                 )}
               </div>
@@ -2504,10 +2637,18 @@ export function PortalClient({
         {tab === "notifikasi" && isAdminOrAbove && (
           <div key="tab-notifikasi" className="tab-panel-enter p-5 sm:p-8">
             <NotificationManagerPanel
+              pengurusList={pengurusList}
               initialNotifications={initialNotifications}
               initialSubscriberStats={initialSubscriberStats}
               onNotice={showNotice}
             />
+          </div>
+        )}
+
+        {/* TAB 3C: PANTAU PENGGUNA AKTIF (SUPERADMIN ONLY) */}
+        {tab === "aktif" && isSuperadmin && (
+          <div key="tab-aktif" className="tab-panel-enter p-5 sm:p-8">
+            <ActiveUsersPanel />
           </div>
         )}
 

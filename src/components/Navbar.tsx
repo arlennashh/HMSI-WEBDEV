@@ -206,7 +206,7 @@ export function Navbar() {
 
           {/* Desktop Right Actions */}
           <div className="hidden xl:flex items-center gap-2 shrink-0">
-            <NotificationBell />
+            {user && <NotificationBell />}
 
             <button
               type="button"
@@ -282,7 +282,7 @@ export function Navbar() {
 
           {/* Mobile / Tablet Actions */}
           <div className="flex xl:hidden items-center gap-1.5 sm:gap-2 shrink-0">
-            <NotificationBell />
+            {user && <NotificationBell />}
 
             <button
               type="button"

@@ -6,8 +6,10 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
+import { usePathname } from "next/navigation";
 import type { DevicePlatform, SiteNotification } from "@/data/notifications";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -16,11 +18,14 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 interface PwaNotificationContextValue {
+  isAuthenticated: boolean;
   notifications: SiteNotification[];
   unreadCount: number;
   readIds: string[];
   markAsRead: (id: string) => void;
   markAllRead: () => void;
+  dismissNotification: (id: string) => Promise<void>;
+  dismissAllNotifications: () => Promise<void>;
   refreshNotifications: () => Promise<void>;
 
   platform: DevicePlatform;
@@ -39,6 +44,7 @@ interface PwaNotificationContextValue {
 }
 
 const READ_STORAGE_KEY = "hmsi_read_notif_ids_v1";
+const HEARTBEAT_INTERVAL_MS = 60_000;
 
 const PwaNotificationContext =
   createContext<PwaNotificationContextValue | null>(null);
@@ -58,7 +64,6 @@ function detectClientPlatform(): DevicePlatform {
   if (typeof navigator === "undefined") return "desktop";
   const ua = navigator.userAgent.toLowerCase();
   if (/iphone|ipad|ipod/.test(ua)) return "ios";
-  // iPadOS 13+ reports Macintosh with touch points
   if (
     /macintosh/.test(ua) &&
     typeof navigator.maxTouchPoints === "number" &&
@@ -84,6 +89,8 @@ export function PwaNotificationProvider({
 }: {
   children: React.ReactNode;
 }) {
+  const pathname = usePathname();
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [notifications, setNotifications] = useState<SiteNotification[]>([]);
   const [readIds, setReadIds] = useState<string[]>([]);
   const [platform, setPlatform] = useState<DevicePlatform>("desktop");
@@ -98,6 +105,8 @@ export function PwaNotificationProvider({
   >("unsupported");
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
+
+  const lastPingRef = useRef<{ at: number; path: string }>({ at: 0, path: "" });
 
   // Load read IDs from localStorage
   useEffect(() => {
@@ -119,6 +128,12 @@ export function PwaNotificationProvider({
       const res = await fetch("/api/notifications", { cache: "no-store" });
       if (!res.ok) return;
       const json = await res.json();
+      if (json.authenticated === false) {
+        setIsAuthenticated(false);
+        setNotifications([]);
+        return;
+      }
+      setIsAuthenticated(true);
       if (Array.isArray(json.notifications)) {
         setNotifications(json.notifications);
       }
@@ -127,11 +142,27 @@ export function PwaNotificationProvider({
     }
   }, []);
 
-  // Register Service Worker, detect platform & install prompt, check push state
+  const syncAuthAndNotifications = useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      const json = res.ok ? await res.json() : { user: null };
+      const loggedIn = Boolean(json?.user);
+      setIsAuthenticated(loggedIn);
+      if (loggedIn) {
+        await refreshNotifications();
+      } else {
+        setNotifications([]);
+      }
+    } catch {
+      // ignore
+    }
+  }, [refreshNotifications]);
+
+  // Register Service Worker, detect platform & install prompt, check push & auth state
   useEffect(() => {
     setPlatform(detectClientPlatform());
     setIsStandalone(detectStandalone());
-    refreshNotifications();
+    syncAuthAndNotifications();
 
     const onBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
@@ -161,27 +192,71 @@ export function PwaNotificationProvider({
             setIsSubscribed(Boolean(existing));
           }
         })
-        .catch(() => {
-          // SW registration may fail on non-HTTPS non-localhost origins
-        });
+        .catch(() => undefined);
     }
 
     const onRefreshEvent = () => {
       refreshNotifications();
     };
+    const onAuthChange = () => {
+      syncAuthAndNotifications();
+    };
+
     window.addEventListener("hmsi-notifications-refresh", onRefreshEvent);
+    window.addEventListener("hmsi-auth-change", onAuthChange);
 
     return () => {
       window.removeEventListener("beforeinstallprompt", onBeforeInstallPrompt);
       window.removeEventListener("appinstalled", onAppInstalled);
       window.removeEventListener("hmsi-notifications-refresh", onRefreshEvent);
+      window.removeEventListener("hmsi-auth-change", onAuthChange);
     };
-  }, [refreshNotifications]);
+  }, [refreshNotifications, syncAuthAndNotifications]);
+
+  // Ultra-lightweight Presence Heartbeat (ONLY for logged-in users, ONLY when tab is visible, throttled 60s)
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    const sendHeartbeat = (forcePathChange = false) => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        return;
+      }
+      const now = Date.now();
+      const currentPath = pathname || "/";
+      const minGap = forcePathChange && lastPingRef.current.path !== currentPath
+        ? 15_000
+        : HEARTBEAT_INTERVAL_MS - 5_000;
+      if (now - lastPingRef.current.at < minGap) return;
+
+      lastPingRef.current = { at: now, path: currentPath };
+      fetch("/api/presence", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: currentPath, platform }),
+        keepalive: true,
+      }).catch(() => undefined);
+    };
+
+    sendHeartbeat(true);
+    const timer = window.setInterval(() => sendHeartbeat(false), HEARTBEAT_INTERVAL_MS);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        sendHeartbeat(false);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [isAuthenticated, pathname, platform]);
 
   const unreadCount = useMemo(() => {
+    if (!isAuthenticated) return 0;
     const readSet = new Set(readIds);
     return notifications.filter((n) => !readSet.has(n.id)).length;
-  }, [notifications, readIds]);
+  }, [isAuthenticated, notifications, readIds]);
 
   // Sync App Badge count on supported Android/iOS/Desktop PWAs
   useEffect(() => {
@@ -206,21 +281,18 @@ export function PwaNotificationProvider({
     }
   }, []);
 
-  const markAsRead = useCallback(
-    (id: string) => {
-      setReadIds((prev) => {
-        if (prev.includes(id)) return prev;
-        const next = [...prev, id].slice(-120);
-        try {
-          window.localStorage.setItem(READ_STORAGE_KEY, JSON.stringify(next));
-        } catch {
-          // ignore
-        }
-        return next;
-      });
-    },
-    []
-  );
+  const markAsRead = useCallback((id: string) => {
+    setReadIds((prev) => {
+      if (prev.includes(id)) return prev;
+      const next = [...prev, id].slice(-120);
+      try {
+        window.localStorage.setItem(READ_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
 
   const markAllRead = useCallback(() => {
     const allIds = Array.from(
@@ -228,6 +300,32 @@ export function PwaNotificationProvider({
     );
     persistReadIds(allIds);
   }, [notifications, persistReadIds, readIds]);
+
+  const dismissNotification = useCallback(async (id: string) => {
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
+    try {
+      await fetch("/api/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "dismiss", id }),
+      });
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const dismissAllNotifications = useCallback(async () => {
+    setNotifications([]);
+    try {
+      await fetch("/api/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "dismiss_all" }),
+      });
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const triggerNativeInstall = useCallback(async (): Promise<
     "accepted" | "dismissed" | "unavailable"
@@ -242,6 +340,13 @@ export function PwaNotificationProvider({
   }, [deferredPrompt]);
 
   const subscribePush = useCallback(async () => {
+    if (!isAuthenticated) {
+      return {
+        ok: false,
+        message: "Silakan login terlebih dahulu untuk mengaktifkan notifikasi.",
+      };
+    }
+
     if (platform === "ios" && !isStandalone) {
       setIosGuideOpen(true);
       return {
@@ -304,7 +409,7 @@ export function PwaNotificationProvider({
       return {
         ok: true,
         message:
-          "Notifikasi push aktif! Kamu akan menerima pengumuman terbaru HMSI di perangkat ini.",
+          "Notifikasi push aktif! Kamu akan menerima pengumuman khusus akun kamu di perangkat ini.",
       };
     } catch (err) {
       return {
@@ -317,7 +422,7 @@ export function PwaNotificationProvider({
     } finally {
       setPushBusy(false);
     }
-  }, [isStandalone, platform]);
+  }, [isAuthenticated, isStandalone, platform]);
 
   const unsubscribePush = useCallback(async () => {
     setPushBusy(true);
@@ -352,11 +457,14 @@ export function PwaNotificationProvider({
 
   const value = useMemo<PwaNotificationContextValue>(
     () => ({
+      isAuthenticated,
       notifications,
       unreadCount,
       readIds,
       markAsRead,
       markAllRead,
+      dismissNotification,
+      dismissAllNotifications,
       refreshNotifications,
       platform,
       isStandalone,
@@ -372,11 +480,14 @@ export function PwaNotificationProvider({
       unsubscribePush,
     }),
     [
+      isAuthenticated,
       notifications,
       unreadCount,
       readIds,
       markAsRead,
       markAllRead,
+      dismissNotification,
+      dismissAllNotifications,
       refreshNotifications,
       platform,
       isStandalone,

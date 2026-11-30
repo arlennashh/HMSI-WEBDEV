@@ -11,6 +11,7 @@ import {
   Download,
   Loader2,
   Smartphone,
+  Trash2,
   X,
   ArrowUpRight,
 } from "lucide-react";
@@ -46,11 +47,14 @@ const CATEGORY_COLORS: Record<string, string> = {
 export function NotificationBell() {
   const { notify } = useMacDialog();
   const {
+    isAuthenticated,
     notifications,
     unreadCount,
     readIds,
     markAsRead,
     markAllRead,
+    dismissNotification,
+    dismissAllNotifications,
     platform,
     isStandalone,
     canInstallNative,
@@ -78,6 +82,9 @@ export function NotificationBell() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
+
+  // Only show notifications for logged-in users
+  if (!isAuthenticated) return null;
 
   const handleTogglePush = async () => {
     if (isSubscribed) {
@@ -161,23 +168,25 @@ export function NotificationBell() {
               aria-label="Pusat Notifikasi HMSI"
             >
               {/* Header */}
-              <div className="flex items-center justify-between border-b border-white/60 px-5 py-4">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-600 text-white">
+              <div className="flex items-center justify-between gap-2 border-b border-white/60 px-5 py-4">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white">
                     <Bell className="h-4 w-4" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <h2 className="text-sm font-bold text-slate-900">
-                      Pusat Notifikasi
+                      Notifikasi Saya
                     </h2>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="truncate text-[11px] text-slate-500">
                       {unreadCount > 0
-                        ? `${unreadCount} pengumuman belum dibaca`
-                        : "Semua notifikasi sudah dibaca"}
+                        ? `${unreadCount} belum dibaca`
+                        : notifications.length > 0
+                        ? "Semua sudah dibaca"
+                        : "Tidak ada notifikasi"}
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex shrink-0 items-center gap-1.5">
                   {unreadCount > 0 && (
                     <button
                       type="button"
@@ -186,7 +195,18 @@ export function NotificationBell() {
                       className="inline-flex items-center gap-1 rounded-full bg-white/75 px-2.5 py-1 text-[11px] font-semibold text-violet-700 hover:bg-white"
                     >
                       <CheckCheck className="h-3.5 w-3.5" />
-                      Baca Semua
+                      <span className="hidden sm:inline">Baca</span>
+                    </button>
+                  )}
+                  {notifications.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={dismissAllNotifications}
+                      title="Hapus semua notifikasi dari daftar saya"
+                      className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-100"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      <span className="hidden sm:inline">Hapus Semua</span>
                     </button>
                   )}
                   <button
@@ -239,28 +259,31 @@ export function NotificationBell() {
                   </button>
                 </div>
 
-                {!isStandalone && (canInstallNative || platform === "ios" || platform === "android") && (
-                  <button
-                    type="button"
-                    onClick={handleInstallClick}
-                    className="flex w-full items-center justify-between rounded-2xl border border-violet-200/80 bg-white/80 px-3.5 py-2 text-left text-xs font-semibold text-violet-900 hover:bg-white transition"
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      <Smartphone className="h-4 w-4 text-violet-600" />
-                      {platform === "ios"
-                        ? "Pasang ke Layar Utama iPhone / iPad"
-                        : "Pasang Aplikasi HMSI (PWA)"}
-                    </span>
-                    <Download className="h-3.5 w-3.5 text-violet-600" />
-                  </button>
-                )}
+                {!isStandalone &&
+                  (canInstallNative ||
+                    platform === "ios" ||
+                    platform === "android") && (
+                    <button
+                      type="button"
+                      onClick={handleInstallClick}
+                      className="flex w-full items-center justify-between rounded-2xl border border-violet-200/80 bg-white/80 px-3.5 py-2 text-left text-xs font-semibold text-violet-900 hover:bg-white transition"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Smartphone className="h-4 w-4 text-violet-600" />
+                        {platform === "ios"
+                          ? "Pasang ke Layar Utama iPhone / iPad"
+                          : "Pasang Aplikasi HMSI (PWA)"}
+                      </span>
+                      <Download className="h-3.5 w-3.5 text-violet-600" />
+                    </button>
+                  )}
               </div>
 
               {/* Notifications List */}
               <div className="flex-1 overflow-y-auto divide-y divide-white/50">
                 {notifications.length === 0 ? (
                   <div className="px-6 py-12 text-center text-xs text-slate-500">
-                    Belum ada pengumuman saat ini.
+                    Tidak ada notifikasi untuk akun kamu saat ini.
                   </div>
                 ) : (
                   notifications.map((item) => {
@@ -269,10 +292,41 @@ export function NotificationBell() {
                       CATEGORY_COLORS[item.category] ||
                       "bg-slate-200 text-slate-700";
                     const isExternal = /^https?:\/\//i.test(item.url || "");
-                    const content = (
+                    const bodyContent = (
+                      <>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${catClass}`}
+                          >
+                            {item.category}
+                          </span>
+                          {item.targetType && item.targetType !== "all" && item.targetLabel && (
+                            <span className="rounded-full bg-fuchsia-100 px-2 py-0.5 text-[10px] font-semibold text-fuchsia-800">
+                              {item.targetLabel}
+                            </span>
+                          )}
+                          <span className="font-mono text-[10px] text-slate-400">
+                            {formatRelativeTime(item.createdAt)}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs font-bold text-slate-900 leading-snug">
+                          {item.title}
+                        </p>
+                        <p className="mt-0.5 text-xs text-slate-600 leading-relaxed">
+                          {item.body}
+                        </p>
+                        <p className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-semibold text-violet-700">
+                          Oleh {item.createdBy}
+                          <ArrowUpRight className="h-3 w-3" />
+                        </p>
+                      </>
+                    );
+
+                    return (
                       <div
-                        className={`flex items-start gap-3 px-5 py-3.5 transition hover:bg-white/60 ${
-                          isRead ? "opacity-75" : "bg-violet-50/40"
+                        key={item.id}
+                        className={`group flex items-start gap-2.5 px-5 py-3.5 transition hover:bg-white/60 ${
+                          isRead ? "opacity-80" : "bg-violet-50/40"
                         }`}
                       >
                         <span
@@ -280,57 +334,44 @@ export function NotificationBell() {
                             isRead ? "bg-slate-300" : "bg-violet-600"
                           }`}
                         />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${catClass}`}
-                            >
-                              {item.category}
-                            </span>
-                            <span className="font-mono text-[10px] text-slate-400">
-                              {formatRelativeTime(item.createdAt)}
-                            </span>
-                          </div>
-                          <p className="mt-1 text-xs font-bold text-slate-900 leading-snug">
-                            {item.title}
-                          </p>
-                          <p className="mt-0.5 text-xs text-slate-600 leading-relaxed">
-                            {item.body}
-                          </p>
-                          <p className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-semibold text-violet-700">
-                            Oleh {item.createdBy}
-                            <ArrowUpRight className="h-3 w-3" />
-                          </p>
-                        </div>
+                        {isExternal ? (
+                          <a
+                            href={item.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => {
+                              markAsRead(item.id);
+                              setOpen(false);
+                            }}
+                            className="min-w-0 flex-1"
+                          >
+                            {bodyContent}
+                          </a>
+                        ) : (
+                          <Link
+                            href={item.url || "/portal"}
+                            onClick={() => {
+                              markAsRead(item.id);
+                              setOpen(false);
+                            }}
+                            className="min-w-0 flex-1"
+                          >
+                            {bodyContent}
+                          </Link>
+                        )}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            dismissNotification(item.id);
+                          }}
+                          aria-label="Hapus notifikasi ini"
+                          title="Hapus dari daftar saya"
+                          className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/70 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
                       </div>
-                    );
-
-                    return isExternal ? (
-                      <a
-                        key={item.id}
-                        href={item.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => {
-                          markAsRead(item.id);
-                          setOpen(false);
-                        }}
-                        className="block"
-                      >
-                        {content}
-                      </a>
-                    ) : (
-                      <Link
-                        key={item.id}
-                        href={item.url || "/"}
-                        onClick={() => {
-                          markAsRead(item.id);
-                          setOpen(false);
-                        }}
-                        className="block"
-                      >
-                        {content}
-                      </Link>
                     );
                   })
                 )}

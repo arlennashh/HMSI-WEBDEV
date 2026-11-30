@@ -23,6 +23,14 @@ function detectPlatform(rawPlatform: unknown, ua: string): DevicePlatform {
 }
 
 export async function POST(request: Request) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json(
+      { error: "Silakan login terlebih dahulu untuk mengaktifkan notifikasi." },
+      { status: 401 }
+    );
+  }
+
   try {
     const body = (await request.json()) as {
       subscription?: {
@@ -44,7 +52,6 @@ export async function POST(request: Request) {
       );
     }
 
-    const user = await getCurrentUser();
     const userAgent = request.headers.get("user-agent") || "";
     const platform = detectPlatform(body.platform, userAgent);
     const now = new Date().toISOString();
@@ -62,7 +69,7 @@ export async function POST(request: Request) {
       keys: { p256dh, auth },
       platform,
       userAgent: userAgent.slice(0, 220),
-      userId: user?.id,
+      userId: user.id,
       createdAt: existingIdx >= 0 ? list[existingIdx].createdAt : now,
       updatedAt: now,
     };
@@ -77,7 +84,7 @@ export async function POST(request: Request) {
     await writeDb(db);
 
     return NextResponse.json(
-      { ok: true, subscribed: true, totalSubscribers: list.length },
+      { ok: true, subscribed: true, totalSubscribers: list.filter((s) => Boolean(s.userId)).length },
       { status: 201 }
     );
   } catch {
@@ -89,6 +96,14 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json(
+      { error: "Silakan login terlebih dahulu." },
+      { status: 401 }
+    );
+  }
+
   try {
     const body = (await request.json().catch(() => ({}))) as {
       endpoint?: string;
@@ -109,7 +124,7 @@ export async function DELETE(request: Request) {
     return NextResponse.json({
       ok: true,
       subscribed: false,
-      totalSubscribers: db.pushSubscriptions.length,
+      totalSubscribers: db.pushSubscriptions.filter((s) => Boolean(s.userId)).length,
     });
   } catch {
     return NextResponse.json(
