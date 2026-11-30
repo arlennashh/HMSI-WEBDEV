@@ -13,7 +13,9 @@ export async function GET() {
   if (user.role === "calon_pengurus") {
     return NextResponse.json({
       sessions: db.sessions.filter(
-        (s) => s.bidang === "SEMUA" || s.bidang === user.bidang
+        (s) =>
+          !s.excludeCalon &&
+          (s.bidang === "SEMUA" || s.bidang === user.bidang)
       ),
       entries: db.entries.filter((e) => e.userId === user.id),
     });
@@ -47,6 +49,7 @@ export async function POST(request: Request) {
     const lateAfter = String(body?.lateAfter || "09:15").trim();
     const endTime = String(body?.endTime || "12:00").trim();
     const location = String(body?.location || "Student Center Lt. 3 USB YPKP Bandung").trim();
+    const excludeCalon = Boolean(body?.excludeCalon);
     const customToken = String(body?.tokenCode || "")
       .trim()
       .toUpperCase()
@@ -77,6 +80,7 @@ export async function POST(request: Request) {
       tokenCode,
       secretKey: crypto.randomBytes(16).toString("hex"),
       isOpen: true,
+      excludeCalon,
       createdBy: user.id,
       createdByName: user.nama,
       createdAt: new Date().toISOString(),

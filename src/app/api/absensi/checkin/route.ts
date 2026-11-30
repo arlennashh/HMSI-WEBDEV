@@ -60,6 +60,7 @@ export async function POST(request: Request) {
       const targetPengurus = db.pengurus.filter(
         (p) =>
           p.statusAktif === "Aktif" &&
+          (!session.excludeCalon || p.role !== "calon_pengurus") &&
           (session.bidang === "SEMUA" || p.bidang === session.bidang)
       );
 
@@ -192,6 +193,16 @@ export async function POST(request: Request) {
 
     if (!subject) {
       return NextResponse.json({ error: "Data pengurus tidak ditemukan." }, { status: 404 });
+    }
+
+    if (session.excludeCalon && subject.role === "calon_pengurus") {
+      return NextResponse.json(
+        {
+          error:
+            "Sesi ini khusus pengurus internal (Tanpa MABA) dan tidak dapat diakses oleh Calon Pengurus.",
+        },
+        { status: 403 }
+      );
     }
 
     const now = new Date();

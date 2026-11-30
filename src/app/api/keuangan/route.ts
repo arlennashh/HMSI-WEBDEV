@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { canManageAttendance, getCurrentUser, isPengurusMember } from "@/lib/auth";
+import { getCurrentUser, isPengurusMember } from "@/lib/auth";
+import { canEditKas } from "@/lib/permissions";
 import { readDb, writeDb } from "@/lib/db";
 import type { FinanceRecord, FinanceType, KasPayment } from "@/data/extras";
 
@@ -20,9 +21,12 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();
-  if (!user || !canManageAttendance(user.role)) {
+  if (!user || !canEditKas(user)) {
     return NextResponse.json(
-      { error: "Hanya Bendahara / Admin / Superadmin yang dapat mengubah data keuangan." },
+      {
+        error:
+          "Hanya Bendahara Umum (Ariena Amarantha) yang dapat mengubah data kas & keuangan.",
+      },
       { status: 403 }
     );
   }
@@ -109,8 +113,11 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   const user = await getCurrentUser();
-  if (!user || !canManageAttendance(user.role)) {
-    return NextResponse.json({ error: "Akses ditolak." }, { status: 403 });
+  if (!user || !canEditKas(user)) {
+    return NextResponse.json(
+      { error: "Hanya Bendahara Umum (Ariena Amarantha) yang dapat menghapus data keuangan." },
+      { status: 403 }
+    );
   }
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id");

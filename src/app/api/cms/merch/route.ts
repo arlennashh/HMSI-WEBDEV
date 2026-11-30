@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { canManageAttendance, getCurrentUser } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
+import { canEditMerch } from "@/lib/permissions";
 import { readDb, writeDb } from "@/lib/db";
 import type { MerchCategory, MerchItem, MerchStatus } from "@/data/extras";
 
@@ -16,8 +17,11 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();
-  if (!user || !canManageAttendance(user.role)) {
-    return NextResponse.json({ error: "Akses ditolak." }, { status: 403 });
+  if (!user || !canEditMerch(user)) {
+    return NextResponse.json(
+      { error: "Hanya pengurus Bidang BEKRAF yang dapat mengelola Merch BEKRAF." },
+      { status: 403 }
+    );
   }
 
   try {
@@ -73,8 +77,11 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   const user = await getCurrentUser();
-  if (!user || !canManageAttendance(user.role)) {
-    return NextResponse.json({ error: "Akses ditolak." }, { status: 403 });
+  if (!user || !canEditMerch(user)) {
+    return NextResponse.json(
+      { error: "Hanya pengurus Bidang BEKRAF yang dapat menghapus produk merchandise." },
+      { status: 403 }
+    );
   }
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id");

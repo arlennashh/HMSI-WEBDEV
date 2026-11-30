@@ -122,6 +122,7 @@ export interface AttendanceSession {
   tokenCode: string;
   secretKey: string;
   isOpen: boolean;
+  excludeCalon?: boolean;
   createdBy: string;
   createdByName: string;
   createdAt: string;

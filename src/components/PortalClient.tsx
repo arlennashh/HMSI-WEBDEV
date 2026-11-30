@@ -334,6 +334,16 @@ export function PortalClient({
   const [sessionTimeFilter, setSessionTimeFilter] = useState<
     "all" | "upcoming" | "past"
   >("all");
+  const [sessionTypeFilter, setSessionTypeFilter] = useState<
+    "SEMUA" | AttendanceSession["type"]
+  >("SEMUA");
+  const [sessionBidangFilter, setSessionBidangFilter] = useState<
+    "SEMUA_BIDANG" | BidangCode | "SEMUA"
+  >("SEMUA_BIDANG");
+  const [sessionSearch, setSessionSearch] = useState("");
+  const [sessionSortBy, setSessionSortBy] = useState<
+    "date_desc" | "date_asc" | "nearest" | "title_asc" | "count_desc"
+  >("date_desc");
   const [statusFilter, setStatusFilter] = useState<"SEMUA" | AttendanceStatus>("SEMUA");
   const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -370,6 +380,7 @@ export function PortalClient({
   const [newSesLateAfter, setNewSesLateAfter] = useState("09:15");
   const [newSesEnd, setNewSesEnd] = useState("12:00");
   const [newSesLoc, setNewSesLoc] = useState("Student Center Lt. 3 USB YPKP Bandung");
+  const [newSesExcludeCalon, setNewSesExcludeCalon] = useState(false);
 
   // Admin Manual Mark Attendance
   const [manualUserId, setManualUserId] = useState(initialPengurus[0]?.id ?? "");
@@ -441,10 +452,66 @@ export function PortalClient({
   );
 
   const filteredSessions = useMemo(() => {
-    if (sessionTimeFilter === "upcoming") return upcomingSessions;
-    if (sessionTimeFilter === "past") return pastSessions;
-    return sessions;
-  }, [sessionTimeFilter, upcomingSessions, pastSessions, sessions]);
+    const base =
+      sessionTimeFilter === "upcoming"
+        ? upcomingSessions
+        : sessionTimeFilter === "past"
+        ? pastSessions
+        : sessions;
+
+    const q = sessionSearch.trim().toLowerCase();
+    const filtered = base.filter((s) => {
+      if (sessionTypeFilter !== "SEMUA" && s.type !== sessionTypeFilter) return false;
+      if (sessionBidangFilter !== "SEMUA_BIDANG" && s.bidang !== sessionBidangFilter) {
+        return false;
+      }
+      if (q) {
+        const hay = `${s.title} ${s.location} ${s.type} ${s.bidang} ${s.date}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const entryCountBySession = new Map<string, number>();
+    for (const e of entries) {
+      entryCountBySession.set(e.sessionId, (entryCountBySession.get(e.sessionId) || 0) + 1);
+    }
+
+    const nowMs = Date.now();
+    return [...filtered].sort((a, b) => {
+      if (sessionSortBy === "date_asc") {
+        return getSessionStartMs(a) - getSessionStartMs(b);
+      }
+      if (sessionSortBy === "nearest") {
+        return (
+          Math.abs(getSessionStartMs(a) - nowMs) -
+          Math.abs(getSessionStartMs(b) - nowMs)
+        );
+      }
+      if (sessionSortBy === "title_asc") {
+        return a.title.localeCompare(b.title, "id");
+      }
+      if (sessionSortBy === "count_desc") {
+        return (
+          (entryCountBySession.get(b.id) || 0) -
+          (entryCountBySession.get(a.id) || 0)
+        );
+      }
+      // default: date_desc
+      return getSessionStartMs(b) - getSessionStartMs(a);
+    });
+  }, [
+    sessionTimeFilter,
+    upcomingSessions,
+    pastSessions,
+    sessions,
+    sessionTypeFilter,
+    sessionBidangFilter,
+    sessionSearch,
+    sessionSortBy,
+    entries,
+    getSessionStartMs,
+  ]);
 
   const selectedSession = useMemo(
     () =>
@@ -735,6 +802,7 @@ export function PortalClient({
           lateAfter: newSesLateAfter,
           endTime: newSesEnd,
           location: newSesLoc,
+          excludeCalon: newSesExcludeCalon,
         }),
       });
       const json = await res.json();
@@ -744,6 +812,7 @@ export function PortalClient({
       setSessions((prev) => [created, ...prev]);
       setSelectedSessionId(created.id);
       setNewSesTitle("");
+      setNewSesExcludeCalon(false);
       setShowNewSession(false);
       showNotice(
         "ok",
@@ -1586,6 +1655,21 @@ export function PortalClient({
                     placeholder="Lokasi kegiatan"
                     className="macos-input rounded-xl px-3.5 py-2.5 text-xs sm:col-span-2 lg:col-span-4"
                   />
+
+                  <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-950 sm:col-span-2 lg:col-span-4">
+                    <input
+                      type="checkbox"
+                      checked={newSesExcludeCalon}
+                      onChange={(e) => setNewSesExcludeCalon(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded accent-violet-600"
+                    />
+                    <span>
+                      <strong className="font-bold">
+                        Tanpa MABA / Calon Pengurus (Exception MABA)
+                      </strong>{" "}
+                      — Sesi rapat internal ini tidak akan tampil di akun MABA/Calon Pengurus dan tidak bisa diakses mereka.
+                    </span>
+                  </label>
                 </div>
                 <div className="flex justify-end gap-2">
                   <button
@@ -1624,55 +1708,135 @@ export function PortalClient({
               </div>
             ) : (
               <div className="space-y-4">
-                {/* Filter Waktu Sesi Absensi: Semua / Yang Akan Datang / Yang Sudah Terlewat */}
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {[
-                      {
-                        value: "all" as const,
-                        label: `Semua (${sessions.length})`,
-                      },
-                      {
-                        value: "upcoming" as const,
-                        label: `Yang Akan Datang (${upcomingSessions.length})`,
-                      },
-                      {
-                        value: "past" as const,
-                        label: `Yang Sudah Terlewat (${pastSessions.length})`,
-                      },
-                    ].map((opt) => (
+                {/* Filter & Sortir Lengkap Absensi (Waktu, Kategori, Bidang, Pencarian, Urutan Tanggal) */}
+                <div className="liquid-glass-subtle rounded-2xl p-3.5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {[
+                        {
+                          value: "all" as const,
+                          label: `Semua (${sessions.length})`,
+                        },
+                        {
+                          value: "upcoming" as const,
+                          label: `Yang Akan Datang (${upcomingSessions.length})`,
+                        },
+                        {
+                          value: "past" as const,
+                          label: `Yang Sudah Terlewat (${pastSessions.length})`,
+                        },
+                      ].map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setSessionTimeFilter(opt.value)}
+                          className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                            sessionTimeFilter === opt.value
+                              ? "btn-purple-glass"
+                              : "bg-white/75 text-slate-700 hover:text-violet-800"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {(sessionTimeFilter !== "all" ||
+                      sessionTypeFilter !== "SEMUA" ||
+                      sessionBidangFilter !== "SEMUA_BIDANG" ||
+                      sessionSearch.trim() !== "" ||
+                      sessionSortBy !== "date_desc") && (
                       <button
-                        key={opt.value}
                         type="button"
-                        onClick={() => setSessionTimeFilter(opt.value)}
-                        className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                          sessionTimeFilter === opt.value
-                            ? "btn-purple-glass"
-                            : "liquid-glass text-slate-700 hover:text-violet-800"
-                        }`}
+                        onClick={() => {
+                          setSessionTimeFilter("all");
+                          setSessionTypeFilter("SEMUA");
+                          setSessionBidangFilter("SEMUA_BIDANG");
+                          setSessionSearch("");
+                          setSessionSortBy("date_desc");
+                        }}
+                        className="text-[11px] font-semibold text-rose-600 hover:underline"
                       >
-                        {opt.label}
+                        Reset Filter
                       </button>
-                    ))}
+                    )}
                   </div>
-                  <span className="font-mono text-[11px] text-slate-500">
-                    {sessionTimeFilter === "upcoming"
-                      ? "Diurutkan dari jadwal terdekat"
-                      : sessionTimeFilter === "past"
-                      ? "Diurutkan dari yang terbaru terlewat"
-                      : "Menampilkan seluruh sesi absensi"}
-                  </span>
+
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="text"
+                        value={sessionSearch}
+                        onChange={(e) => setSessionSearch(e.target.value)}
+                        placeholder="Cari judul, lokasi, tanggal..."
+                        className="macos-input w-full rounded-xl py-2 pl-8 pr-3 text-xs"
+                      />
+                    </div>
+                    <select
+                      value={sessionTypeFilter}
+                      onChange={(e) =>
+                        setSessionTypeFilter(
+                          e.target.value as "SEMUA" | AttendanceSession["type"]
+                        )
+                      }
+                      aria-label="Filter Kategori Absensi"
+                      className="macos-input rounded-xl px-3 py-2 text-xs font-semibold"
+                    >
+                      <option value="SEMUA">Kategori: Semua</option>
+                      <option value="Rapat">Kategori: Rapat</option>
+                      <option value="Proker">Kategori: Proker</option>
+                      <option value="Agenda">Kategori: Agenda</option>
+                    </select>
+                    <select
+                      value={sessionBidangFilter}
+                      onChange={(e) =>
+                        setSessionBidangFilter(
+                          e.target.value as "SEMUA_BIDANG" | BidangCode | "SEMUA"
+                        )
+                      }
+                      aria-label="Filter Bidang Absensi"
+                      className="macos-input rounded-xl px-3 py-2 text-xs font-semibold"
+                    >
+                      <option value="SEMUA_BIDANG">Bidang: Semua</option>
+                      <option value="SEMUA">Umum (Semua Bidang)</option>
+                      {BIDANG_OPTIONS.map((b) => (
+                        <option key={b} value={b}>
+                          Bidang: {b}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={sessionSortBy}
+                      onChange={(e) =>
+                        setSessionSortBy(
+                          e.target.value as
+                            | "date_desc"
+                            | "date_asc"
+                            | "nearest"
+                            | "title_asc"
+                            | "count_desc"
+                        )
+                      }
+                      aria-label="Urutkan Absensi"
+                      className="macos-input rounded-xl px-3 py-2 text-xs font-semibold"
+                    >
+                      <option value="date_desc">Sortir: Tanggal Terbaru</option>
+                      <option value="date_asc">Sortir: Tanggal Terlama</option>
+                      <option value="nearest">Sortir: Jadwal Terdekat</option>
+                      <option value="title_asc">Sortir: Nama (A–Z)</option>
+                      <option value="count_desc">Sortir: Peserta Terbanyak</option>
+                    </select>
+                  </div>
                 </div>
 
                 {filteredSessions.length === 0 ? (
                   <div className="liquid-glass rounded-3xl p-8 text-center">
                     <p className="text-sm font-bold text-slate-800">
-                      {sessionTimeFilter === "upcoming"
-                        ? "Tidak ada sesi absensi yang akan datang."
-                        : "Belum ada sesi absensi yang sudah terlewat."}
+                      Tidak ada sesi absensi yang cocok dengan filter ini.
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      Pilih filter lain untuk melihat daftar sesi lainnya.
+                      Ubah kata kunci, kategori, atau klik Reset Filter untuk melihat seluruh sesi.
                     </p>
                   </div>
                 ) : (
@@ -1707,7 +1871,18 @@ export function PortalClient({
                               >
                                 {ses.type} · {ses.bidang}
                               </span>
-                              <div className="flex items-center gap-1">
+                              <div className="flex flex-wrap items-center gap-1">
+                                {ses.excludeCalon && (
+                                  <span
+                                    className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                                      active
+                                        ? "bg-amber-400/25 text-amber-100"
+                                        : "bg-amber-100 text-amber-800"
+                                    }`}
+                                  >
+                                    Tanpa MABA
+                                  </span>
+                                )}
                                 <span
                                   className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
                                     past

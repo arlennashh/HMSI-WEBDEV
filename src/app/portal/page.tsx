@@ -29,7 +29,9 @@ export default async function PortalPage() {
 
   const scopedSessions = isCalon
     ? (db.sessions ?? []).filter(
-        (s) => s.bidang === "SEMUA" || s.bidang === user.bidang
+        (s) =>
+          !s.excludeCalon &&
+          (s.bidang === "SEMUA" || s.bidang === user.bidang)
       )
     : db.sessions ?? [];
 

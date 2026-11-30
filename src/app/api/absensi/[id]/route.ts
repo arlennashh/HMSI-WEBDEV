@@ -32,6 +32,7 @@ export async function PATCH(
       const targetPengurus = db.pengurus.filter(
         (p) =>
           p.statusAktif === "Aktif" &&
+          (!session.excludeCalon || p.role !== "calon_pengurus") &&
           (session.bidang === "SEMUA" || p.bidang === session.bidang)
       );
       const recordedIds = new Set(
