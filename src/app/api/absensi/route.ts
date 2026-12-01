@@ -1,7 +1,13 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { canManageAttendance, getCurrentUser } from "@/lib/auth";
-import { readDb, writeDb, type AttendanceSession, type BidangCode } from "@/lib/db";
+import { canUserViewSession } from "@/lib/permissions";
+import {
+  readDb,
+  writeDb,
+  type AttendanceScope,
+  type AttendanceSession,
+} from "@/lib/db";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -10,20 +16,21 @@ export async function GET() {
   }
 
   const db = await readDb();
+  const visibleSessions = db.sessions.filter((s) => canUserViewSession(s, user));
+  const visibleIds = new Set(visibleSessions.map((s) => s.id));
+
   if (user.role === "calon_pengurus") {
     return NextResponse.json({
-      sessions: db.sessions.filter(
-        (s) =>
-          !s.excludeCalon &&
-          (s.bidang === "SEMUA" || s.bidang === user.bidang)
+      sessions: visibleSessions,
+      entries: db.entries.filter(
+        (e) => e.userId === user.id && visibleIds.has(e.sessionId)
       ),
-      entries: db.entries.filter((e) => e.userId === user.id),
     });
   }
 
   return NextResponse.json({
-    sessions: db.sessions,
-    entries: db.entries,
+    sessions: visibleSessions,
+    entries: db.entries.filter((e) => visibleIds.has(e.sessionId)),
   });
 }
 
@@ -43,13 +50,12 @@ export async function POST(request: Request) {
     const body = await request.json();
     const title = String(body?.title || "").trim();
     const type = (body?.type || "Agenda") as AttendanceSession["type"];
-    const bidang = (body?.bidang || "SEMUA") as BidangCode | "SEMUA";
+    const bidang = (body?.bidang || "SEMUA") as AttendanceScope;
     const date = String(body?.date || new Date().toISOString().slice(0, 10));
     const startTime = String(body?.startTime || "09:00").trim();
     const lateAfter = String(body?.lateAfter || "09:15").trim();
     const endTime = String(body?.endTime || "12:00").trim();
     const location = String(body?.location || "Student Center Lt. 3 USB YPKP Bandung").trim();
-    const excludeCalon = Boolean(body?.excludeCalon);
     const customToken = String(body?.tokenCode || "")
       .trim()
       .toUpperCase()
@@ -80,7 +86,6 @@ export async function POST(request: Request) {
       tokenCode,
       secretKey: crypto.randomBytes(16).toString("hex"),
       isOpen: true,
-      excludeCalon,
       createdBy: user.id,
       createdByName: user.nama,
       createdAt: new Date().toISOString(),

@@ -108,11 +108,13 @@ export interface AttendanceEntry {
   verifiedBy?: string;
 }
 
+export type AttendanceScope = BidangCode | "SEMUA" | "PENGURUS";
+
 export interface AttendanceSession {
   id: string;
   title: string;
   type: "Proker" | "Agenda" | "Rapat";
-  bidang: BidangCode | "SEMUA";
+  bidang: AttendanceScope;
   date: string;
   startTime: string;
   lateAfter: string;

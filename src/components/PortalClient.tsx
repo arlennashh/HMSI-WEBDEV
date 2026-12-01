@@ -37,6 +37,7 @@ import {
 } from "lucide-react";
 import type {
   AttendanceEntry,
+  AttendanceScope,
   AttendanceSession,
   AttendanceStatus,
   BidangCode,
@@ -338,7 +339,7 @@ export function PortalClient({
     "SEMUA" | AttendanceSession["type"]
   >("SEMUA");
   const [sessionBidangFilter, setSessionBidangFilter] = useState<
-    "SEMUA_BIDANG" | BidangCode | "SEMUA"
+    "SEMUA_BIDANG" | AttendanceScope
   >("SEMUA_BIDANG");
   const [sessionSearch, setSessionSearch] = useState("");
   const [sessionSortBy, setSessionSortBy] = useState<
@@ -374,13 +375,12 @@ export function PortalClient({
   const [showNewSession, setShowNewSession] = useState(false);
   const [newSesTitle, setNewSesTitle] = useState("");
   const [newSesType, setNewSesType] = useState<AttendanceSession["type"]>("Proker");
-  const [newSesBidang, setNewSesBidang] = useState<BidangCode | "SEMUA">("SEMUA");
+  const [newSesBidang, setNewSesBidang] = useState<AttendanceScope>("PENGURUS");
   const [newSesDate, setNewSesDate] = useState(new Date().toISOString().slice(0, 10));
   const [newSesStart, setNewSesStart] = useState("09:00");
   const [newSesLateAfter, setNewSesLateAfter] = useState("09:15");
   const [newSesEnd, setNewSesEnd] = useState("12:00");
   const [newSesLoc, setNewSesLoc] = useState("Student Center Lt. 3 USB YPKP Bandung");
-  const [newSesExcludeCalon, setNewSesExcludeCalon] = useState(false);
 
   // Admin Manual Mark Attendance
   const [manualUserId, setManualUserId] = useState(initialPengurus[0]?.id ?? "");
@@ -802,7 +802,6 @@ export function PortalClient({
           lateAfter: newSesLateAfter,
           endTime: newSesEnd,
           location: newSesLoc,
-          excludeCalon: newSesExcludeCalon,
         }),
       });
       const json = await res.json();
@@ -812,7 +811,6 @@ export function PortalClient({
       setSessions((prev) => [created, ...prev]);
       setSelectedSessionId(created.id);
       setNewSesTitle("");
-      setNewSesExcludeCalon(false);
       setShowNewSession(false);
       showNotice(
         "ok",
@@ -1591,14 +1589,15 @@ export function PortalClient({
                   <select
                     value={newSesBidang}
                     onChange={(e) =>
-                      setNewSesBidang(e.target.value as BidangCode | "SEMUA")
+                      setNewSesBidang(e.target.value as AttendanceScope)
                     }
                     className="macos-input rounded-xl px-3.5 py-2.5 text-xs font-semibold"
                   >
-                    <option value="SEMUA">Semua Bidang & Calon Pengurus</option>
+                    <option value="PENGURUS">Khusus Pengurus</option>
+                    <option value="SEMUA">Semua (Pengurus & Calon Pengurus)</option>
                     {BIDANG_OPTIONS.map((b) => (
                       <option key={b} value={b}>
-                        {b === "CALON" ? "Khusus Calon Pengurus (Maba)" : `Khusus Bidang ${b}`}
+                        {b === "CALON" ? "Khusus Calon Pengurus" : `Khusus Bidang ${b}`}
                       </option>
                     ))}
                   </select>
@@ -1655,21 +1654,6 @@ export function PortalClient({
                     placeholder="Lokasi kegiatan"
                     className="macos-input rounded-xl px-3.5 py-2.5 text-xs sm:col-span-2 lg:col-span-4"
                   />
-
-                  <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-950 sm:col-span-2 lg:col-span-4">
-                    <input
-                      type="checkbox"
-                      checked={newSesExcludeCalon}
-                      onChange={(e) => setNewSesExcludeCalon(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 rounded accent-violet-600"
-                    />
-                    <span>
-                      <strong className="font-bold">
-                        Tanpa MABA / Calon Pengurus (Exception MABA)
-                      </strong>{" "}
-                      — Sesi rapat internal ini tidak akan tampil di akun MABA/Calon Pengurus dan tidak bisa diakses mereka.
-                    </span>
-                  </label>
                 </div>
                 <div className="flex justify-end gap-2">
                   <button
@@ -1792,17 +1776,18 @@ export function PortalClient({
                       value={sessionBidangFilter}
                       onChange={(e) =>
                         setSessionBidangFilter(
-                          e.target.value as "SEMUA_BIDANG" | BidangCode | "SEMUA"
+                          e.target.value as "SEMUA_BIDANG" | AttendanceScope
                         )
                       }
                       aria-label="Filter Bidang Absensi"
                       className="macos-input rounded-xl px-3 py-2 text-xs font-semibold"
                     >
-                      <option value="SEMUA_BIDANG">Bidang: Semua</option>
-                      <option value="SEMUA">Umum (Semua Bidang)</option>
+                      <option value="SEMUA_BIDANG">Peserta: Semua</option>
+                      <option value="PENGURUS">Khusus Pengurus</option>
+                      <option value="SEMUA">Umum (Semua)</option>
                       {BIDANG_OPTIONS.map((b) => (
                         <option key={b} value={b}>
-                          Bidang: {b}
+                          {b === "CALON" ? "Calon Pengurus" : `Bidang: ${b}`}
                         </option>
                       ))}
                     </select>
@@ -1847,6 +1832,12 @@ export function PortalClient({
                         const active = selectedSession?.id === ses.id;
                         const count = entries.filter((e) => e.sessionId === ses.id).length;
                         const past = isSessionPast(ses);
+                        const scopeLabel =
+                          ses.bidang === "PENGURUS" || ses.excludeCalon
+                            ? "Pengurus"
+                            : ses.bidang === "SEMUA"
+                            ? "Semua"
+                            : ses.bidang;
                         return (
                           <button
                             key={ses.id}
@@ -1869,20 +1860,9 @@ export function PortalClient({
                                     : "bg-violet-600/12 text-violet-800"
                                 }`}
                               >
-                                {ses.type} · {ses.bidang}
+                                {ses.type} · {scopeLabel}
                               </span>
                               <div className="flex flex-wrap items-center gap-1">
-                                {ses.excludeCalon && (
-                                  <span
-                                    className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
-                                      active
-                                        ? "bg-amber-400/25 text-amber-100"
-                                        : "bg-amber-100 text-amber-800"
-                                    }`}
-                                  >
-                                    Tanpa MABA
-                                  </span>
-                                )}
                                 <span
                                   className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
                                     past

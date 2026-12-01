@@ -8,6 +8,7 @@ import {
   readDb,
   sanitizePengurus,
 } from "@/lib/db";
+import { canUserViewSession } from "@/lib/permissions";
 import { PortalClient } from "@/components/PortalClient";
 
 export const metadata: Metadata = {
@@ -27,17 +28,16 @@ export default async function PortalPage() {
   const db = await readDb();
   const isCalon = user.role === "calon_pengurus";
 
-  const scopedSessions = isCalon
-    ? (db.sessions ?? []).filter(
-        (s) =>
-          !s.excludeCalon &&
-          (s.bidang === "SEMUA" || s.bidang === user.bidang)
-      )
-    : db.sessions ?? [];
+  const scopedSessions = (db.sessions ?? []).filter((s) =>
+    canUserViewSession(s, user)
+  );
+  const visibleSessionIds = new Set(scopedSessions.map((s) => s.id));
 
   const scopedEntries = isCalon
-    ? (db.entries ?? []).filter((e) => e.userId === user.id)
-    : db.entries ?? [];
+    ? (db.entries ?? []).filter(
+        (e) => e.userId === user.id && visibleSessionIds.has(e.sessionId)
+      )
+    : (db.entries ?? []).filter((e) => visibleSessionIds.has(e.sessionId));
 
   const subs = db.pushSubscriptions ?? [];
   const subscriberStats = {

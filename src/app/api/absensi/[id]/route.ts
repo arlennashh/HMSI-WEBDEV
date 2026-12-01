@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { canManageAttendance, getCurrentUser } from "@/lib/auth";
+import { isUserEligibleForSession } from "@/lib/permissions";
 import { readDb, writeDb, type AttendanceEntry } from "@/lib/db";
 
 export async function PATCH(
@@ -27,13 +28,10 @@ export async function PATCH(
   if (typeof body.isOpen === "boolean") {
     session.isOpen = body.isOpen;
 
-    // Jika sesi ditutup, semua pengurus yang belum mengisi absensi otomatis dianggap Tidak Hadir (Alpa)
+    // Jika sesi ditutup, semua peserta yang sesuai scope namun belum absen otomatis dianggap Tidak Hadir (Alpa)
     if (wasOpen && body.isOpen === false) {
       const targetPengurus = db.pengurus.filter(
-        (p) =>
-          p.statusAktif === "Aktif" &&
-          (!session.excludeCalon || p.role !== "calon_pengurus") &&
-          (session.bidang === "SEMUA" || p.bidang === session.bidang)
+        (p) => p.statusAktif === "Aktif" && isUserEligibleForSession(session, p)
       );
       const recordedIds = new Set(
         db.entries.filter((e) => e.sessionId === session.id).map((e) => e.userId)
