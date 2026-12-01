@@ -128,7 +128,7 @@ export default async function HomePage() {
             <div className="lg:col-span-6">
               <div className="liquid-glass-strong overflow-hidden rounded-3xl">
                 <MacWindowHeader
-                  title="hmsi.usbypkp.ac.id — portal"
+                  title={`${siteConfig.name} ${siteConfig.shortCampus} — Beranda`}
                   rightSlot={
                     <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold text-emerald-700">
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
