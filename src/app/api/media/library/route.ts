@@ -196,6 +196,189 @@ export async function POST(request: Request) {
   }
 }
 
+function slugifyFilename(input: string): string {
+  const withoutExt = input.replace(/\.[^.]+$/, "");
+  const cleaned = withoutExt
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 80);
+  return cleaned || `media-${Date.now()}`;
+}
+
+async function destroyOnCloudinary(
+  creds: { cloudName: string; apiKey: string; apiSecret: string },
+  publicId: string,
+  mediaType: "image" | "video"
+): Promise<void> {
+  try {
+    const timestamp = Math.floor(Date.now() / 1000).toString();
+    const sigBase = `public_id=${publicId}&timestamp=${timestamp}${creds.apiSecret}`;
+    const signature = crypto.createHash("sha1").update(sigBase).digest("hex");
+
+    const fd = new FormData();
+    fd.append("public_id", publicId);
+    fd.append("api_key", creds.apiKey);
+    fd.append("timestamp", timestamp);
+    fd.append("signature", signature);
+
+    await fetch(
+      `https://api.cloudinary.com/v1_1/${encodeURIComponent(
+        creds.cloudName
+      )}/${mediaType}/destroy`,
+      { method: "POST", body: fd }
+    );
+  } catch {
+    // ignore destroy failure
+  }
+}
+
+export async function PATCH(request: Request) {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "superadmin") {
+    return NextResponse.json(
+      { error: "Hanya Superadmin yang dapat mengubah nama file di Cloud Library." },
+      { status: 403 }
+    );
+  }
+
+  try {
+    const body = (await request.json()) as {
+      url?: string;
+      publicId?: string;
+      mediaType?: "image" | "video";
+      newName?: string;
+    };
+
+    const oldUrl = String(body.url || "").trim();
+    const oldPublicId = String(body.publicId || "").trim();
+    const mediaType: "image" | "video" =
+      body.mediaType === "video" ? "video" : "image";
+    const rawNewName = String(body.newName || "").trim().slice(0, 120);
+
+    if (!oldUrl || !rawNewName) {
+      return NextResponse.json(
+        { error: "URL file dan nama baru wajib diisi." },
+        { status: 400 }
+      );
+    }
+
+    let finalUrl = oldUrl;
+    let finalPublicId = oldPublicId || undefined;
+    let finalName = rawNewName;
+
+    const creds = getCloudinaryCredentials();
+    if (creds && oldPublicId) {
+      const parts = oldPublicId.split("/");
+      const folderPrefix =
+        parts.length > 1 ? `${parts.slice(0, -1).join("/")}/` : "";
+      const safeSlug = slugifyFilename(rawNewName);
+      const toPublicId = `${folderPrefix}${safeSlug}`;
+
+      if (toPublicId !== oldPublicId) {
+        const timestamp = Math.floor(Date.now() / 1000).toString();
+        const sigBase = `from_public_id=${oldPublicId}&overwrite=true&timestamp=${timestamp}&to_public_id=${toPublicId}${creds.apiSecret}`;
+        const signature = crypto.createHash("sha1").update(sigBase).digest("hex");
+
+        const fd = new FormData();
+        fd.append("from_public_id", oldPublicId);
+        fd.append("to_public_id", toPublicId);
+        fd.append("overwrite", "true");
+        fd.append("api_key", creds.apiKey);
+        fd.append("timestamp", timestamp);
+        fd.append("signature", signature);
+
+        const res = await fetch(
+          `https://api.cloudinary.com/v1_1/${encodeURIComponent(
+            creds.cloudName
+          )}/${mediaType}/rename`,
+          { method: "POST", body: fd }
+        );
+        const json = (await res.json().catch(() => ({}))) as {
+          secure_url?: string;
+          public_id?: string;
+          format?: string;
+          error?: { message?: string };
+        };
+
+        if (!res.ok || !json.secure_url) {
+          return NextResponse.json(
+            {
+              error:
+                json?.error?.message ||
+                `Gagal mengubah nama file di Cloudinary (HTTP ${res.status}).`,
+            },
+            { status: 400 }
+          );
+        }
+
+        finalUrl = json.secure_url;
+        finalPublicId = json.public_id || toPublicId;
+        finalName = json.format ? `${safeSlug}.${json.format}` : safeSlug;
+      }
+    }
+
+    const db = await readDb();
+    const list = Array.isArray(db.mediaLibrary) ? db.mediaLibrary : [];
+    const existing = list.find(
+      (m) => m.url === oldUrl || (oldPublicId && m.publicId === oldPublicId)
+    );
+
+    const updatedItem: MediaLibraryItem = existing
+      ? {
+          ...existing,
+          url: finalUrl,
+          publicId: finalPublicId,
+          name: finalName,
+        }
+      : {
+          id: `media-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`,
+          url: finalUrl,
+          mediaType,
+          name: finalName,
+          folder: finalPublicId?.includes("/")
+            ? finalPublicId.split("/").slice(0, -1).join("/")
+            : "hero",
+          storage: finalPublicId ? "cloudinary" : "local",
+          publicId: finalPublicId,
+          createdBy: user.nama,
+          createdAt: new Date().toISOString(),
+        };
+
+    db.mediaLibrary = [
+      updatedItem,
+      ...list.filter(
+        (m) =>
+          m.url !== oldUrl &&
+          m.url !== finalUrl &&
+          (!oldPublicId || m.publicId !== oldPublicId)
+      ),
+    ].slice(0, 120);
+
+    // Keep active heroMedia URL in sync if the renamed file is currently used on main page
+    if (db.heroMedia && db.heroMedia.url === oldUrl && finalUrl !== oldUrl) {
+      db.heroMedia = { ...db.heroMedia, url: finalUrl };
+    }
+    if (
+      db.heroMedia &&
+      db.heroMedia.posterUrl === oldUrl &&
+      finalUrl !== oldUrl
+    ) {
+      db.heroMedia = { ...db.heroMedia, posterUrl: finalUrl };
+    }
+
+    await writeDb(db);
+
+    return NextResponse.json({ ok: true, item: updatedItem, oldUrl });
+  } catch {
+    return NextResponse.json(
+      { error: "Gagal mengubah nama file." },
+      { status: 500 }
+    );
+  }
+}
+
 export async function DELETE(request: Request) {
   const user = await getCurrentUser();
   if (!user || user.role !== "superadmin") {
@@ -206,49 +389,72 @@ export async function DELETE(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
-  const urlParam = searchParams.get("url")?.trim() || "";
-  const publicId = searchParams.get("publicId")?.trim() || "";
-  const mediaType = searchParams.get("mediaType") === "video" ? "video" : "image";
+  const queryUrl = searchParams.get("url")?.trim() || "";
+  const queryPublicId = searchParams.get("publicId")?.trim() || "";
+  const queryMediaType: "image" | "video" =
+    searchParams.get("mediaType") === "video" ? "video" : "image";
 
-  // Delete from Cloudinary if publicId provided
-  const creds = getCloudinaryCredentials();
-  if (creds && publicId) {
-    try {
-      const timestamp = Math.floor(Date.now() / 1000).toString();
-      const sigBase = `public_id=${publicId}&timestamp=${timestamp}${creds.apiSecret}`;
-      const signature = crypto.createHash("sha1").update(sigBase).digest("hex");
+  let targets: { url: string; publicId?: string; mediaType: "image" | "video" }[] =
+    [];
 
-      const fd = new FormData();
-      fd.append("public_id", publicId);
-      fd.append("api_key", creds.apiKey);
-      fd.append("timestamp", timestamp);
-      fd.append("signature", signature);
-
-      await fetch(
-        `https://api.cloudinary.com/v1_1/${encodeURIComponent(
-          creds.cloudName
-        )}/${mediaType}/destroy`,
-        { method: "POST", body: fd }
-      );
-    } catch {
-      // ignore cloudinary destroy failure
+  if (queryUrl || queryPublicId) {
+    targets = [
+      {
+        url: queryUrl,
+        publicId: queryPublicId || undefined,
+        mediaType: queryMediaType,
+      },
+    ];
+  } else {
+    const body = (await request.json().catch(() => ({}))) as {
+      items?: { url?: string; publicId?: string; mediaType?: "image" | "video" }[];
+    };
+    if (Array.isArray(body.items)) {
+      targets = body.items
+        .filter((i) => Boolean(i?.url || i?.publicId))
+        .map((i) => ({
+          url: String(i.url || "").trim(),
+          publicId: i.publicId ? String(i.publicId).trim() : undefined,
+          mediaType: i.mediaType === "video" ? "video" : "image",
+        }));
     }
   }
 
-  // Delete from local /uploads if applicable
-  if (urlParam.startsWith("/uploads/")) {
-    const filename = path.basename(urlParam);
-    await fs
-      .unlink(path.join(process.cwd(), "public", "uploads", filename))
-      .catch(() => undefined);
+  if (targets.length === 0) {
+    return NextResponse.json(
+      { error: "Tidak ada file yang dipilih untuk dihapus." },
+      { status: 400 }
+    );
   }
 
-  // Remove from db.mediaLibrary
+  const creds = getCloudinaryCredentials();
+
+  await Promise.allSettled(
+    targets.map(async (t) => {
+      if (creds && t.publicId) {
+        await destroyOnCloudinary(creds, t.publicId, t.mediaType);
+      }
+      if (t.url.startsWith("/uploads/")) {
+        const filename = path.basename(t.url);
+        await fs
+          .unlink(path.join(process.cwd(), "public", "uploads", filename))
+          .catch(() => undefined);
+      }
+    })
+  );
+
+  const removedUrls = new Set(targets.map((t) => t.url).filter(Boolean));
+  const removedPublicIds = new Set(
+    targets.map((t) => t.publicId).filter(Boolean) as string[]
+  );
+
   const db = await readDb();
   db.mediaLibrary = (db.mediaLibrary ?? []).filter(
-    (m) => m.url !== urlParam && (!publicId || m.publicId !== publicId)
+    (m) =>
+      !removedUrls.has(m.url) &&
+      (!m.publicId || !removedPublicIds.has(m.publicId))
   );
   await writeDb(db);
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, deletedCount: targets.length });
 }

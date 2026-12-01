@@ -18,6 +18,9 @@ import {
   Trash2,
   Check,
   HardDrive,
+  Pencil,
+  X,
+  CheckSquare,
 } from "lucide-react";
 import {
   DEFAULT_HERO_MEDIA,
@@ -161,6 +164,12 @@ export function HeroMediaEditor({
   const [libraryFilter, setLibraryFilter] = useState<
     "all" | "image" | "video" | "cloudinary"
   >("all");
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedUrls, setSelectedUrls] = useState<string[]>([]);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [renamingUrl, setRenamingUrl] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
+  const [renamingBusy, setRenamingBusy] = useState(false);
 
   const ytValid =
     form.mediaType !== "youtube" || Boolean(extractYouTubeId(form.url));
@@ -442,12 +451,116 @@ export function HeroMediaEditor({
       });
       if (!res.ok) throw new Error("Gagal menghapus media.");
       setLibraryItems((prev) => prev.filter((x) => x.url !== item.url));
+      setSelectedUrls((prev) => prev.filter((u) => u !== item.url));
       onNotice("ok", `Media "${item.name}" berhasil dihapus dari library.`);
     } catch (err) {
       onNotice(
         "err",
         err instanceof Error ? err.message : "Gagal menghapus media."
       );
+    }
+  };
+
+  const toggleSelectUrl = (url: string) => {
+    setSelectedUrls((prev) =>
+      prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url]
+    );
+  };
+
+  const handleBulkDelete = async () => {
+    const targets = libraryItems.filter(
+      (i) => i.folder !== "bawaan" && selectedUrls.includes(i.url)
+    );
+    if (targets.length === 0) return;
+
+    const ok = await confirmAction({
+      title: `Hapus ${targets.length} File Sekaligus?`,
+      message: `${targets.length} file terpilih akan dihapus permanen dari Cloud Media Library (termasuk Cloudinary).`,
+      confirmLabel: `Hapus ${targets.length} File`,
+      cancelLabel: "Batal",
+      tone: "danger",
+    });
+    if (!ok) return;
+
+    setBulkDeleting(true);
+    try {
+      const res = await fetch("/api/media/library", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: targets.map((t) => ({
+            url: t.url,
+            publicId: t.publicId,
+            mediaType: t.mediaType,
+          })),
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json.error || "Gagal menghapus file terpilih.");
+      }
+
+      const removedSet = new Set(targets.map((t) => t.url));
+      setLibraryItems((prev) => prev.filter((x) => !removedSet.has(x.url)));
+      setSelectedUrls([]);
+      setSelectMode(false);
+      onNotice("ok", `${targets.length} file berhasil dihapus dari Cloud Library!`);
+    } catch (err) {
+      onNotice(
+        "err",
+        err instanceof Error ? err.message : "Gagal menghapus file terpilih."
+      );
+    } finally {
+      setBulkDeleting(false);
+    }
+  };
+
+  const handleStartRename = (item: MediaLibraryItem) => {
+    setRenamingUrl(item.url);
+    setRenameDraft(item.name.replace(/\.[^.]+$/, ""));
+  };
+
+  const handleConfirmRename = async (item: MediaLibraryItem) => {
+    const trimmed = renameDraft.trim();
+    if (!trimmed) {
+      onNotice("err", "Nama file baru tidak boleh kosong.");
+      return;
+    }
+
+    setRenamingBusy(true);
+    try {
+      const res = await fetch("/api/media/library", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          url: item.url,
+          publicId: item.publicId,
+          mediaType: item.mediaType,
+          newName: trimmed,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.item) {
+        throw new Error(json.error || "Gagal mengubah nama file.");
+      }
+
+      const updated = json.item as MediaLibraryItem;
+      setLibraryItems((prev) =>
+        prev.map((x) => (x.url === item.url ? { ...x, ...updated } : x))
+      );
+      if (form.url === item.url && updated.url !== item.url) {
+        setForm((prev) => ({ ...prev, url: updated.url }));
+      }
+      setRenamingUrl(null);
+      setRenameDraft("");
+      onNotice("ok", `Nama file diubah menjadi "${updated.name}"!`);
+    } catch (err) {
+      onNotice(
+        "err",
+        err instanceof Error ? err.message : "Gagal mengubah nama file."
+      );
+    } finally {
+      setRenamingBusy(false);
     }
   };
 
@@ -903,21 +1016,84 @@ export function HeroMediaEditor({
               2. Cloud Media Library ({libraryItems.length} File)
             </p>
             <p className="mt-0.5 text-xs text-slate-600">
-              Pilih langsung foto atau video yang sudah tersimpan di Cloudinary maupun arsip lokal tanpa perlu upload ulang.
+              Klik thumbnail untuk memakai di Beranda, ubah nama file dengan ikon pensil, atau aktifkan Pilih Banyak untuk hapus sekaligus.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={fetchLibrary}
-            disabled={libraryLoading}
-            className="liquid-glass-subtle inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-violet-800"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${libraryLoading ? "animate-spin" : ""}`}
-            />
-            Segarkan
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectMode((v) => !v);
+                setSelectedUrls([]);
+                setRenamingUrl(null);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                selectMode
+                  ? "bg-rose-100 text-rose-800 border border-rose-200"
+                  : "liquid-glass-subtle text-slate-700 hover:text-violet-800"
+              }`}
+            >
+              <CheckSquare className="h-3.5 w-3.5" />
+              {selectMode ? "Selesai Pilih" : "Pilih Banyak"}
+            </button>
+            <button
+              type="button"
+              onClick={fetchLibrary}
+              disabled={libraryLoading}
+              className="liquid-glass-subtle inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-violet-800"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${libraryLoading ? "animate-spin" : ""}`}
+              />
+              Segarkan
+            </button>
+          </div>
         </div>
+
+        {/* Bulk Delete Action Bar */}
+        {selectMode && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-200/80 bg-rose-50/75 px-3.5 py-2.5 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-bold text-rose-900">
+                {selectedUrls.length} file dipilih
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const deletable = filteredLibrary
+                    .filter((i) => i.folder !== "bawaan")
+                    .map((i) => i.url);
+                  setSelectedUrls(deletable);
+                }}
+                className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 border border-slate-200 hover:bg-slate-50"
+              >
+                Pilih Semua ({filteredLibrary.filter((i) => i.folder !== "bawaan").length})
+              </button>
+              {selectedUrls.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedUrls([])}
+                  className="text-[11px] font-semibold text-slate-600 hover:underline"
+                >
+                  Kosongkan
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={handleBulkDelete}
+              disabled={selectedUrls.length === 0 || bulkDeleting}
+              className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+            >
+              {bulkDeleting ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="h-3.5 w-3.5" />
+              )}
+              Hapus Terpilih ({selectedUrls.length})
+            </button>
+          </div>
+        )}
 
         <div className="flex flex-wrap gap-1.5">
           {[
@@ -960,22 +1136,36 @@ export function HeroMediaEditor({
             Belum ada file di kategori ini. Unggah foto/video di atas untuk menyimpannya ke library.
           </div>
         ) : (
-          <div className="grid max-h-80 grid-cols-2 gap-3 overflow-y-auto pr-1 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="grid max-h-96 grid-cols-2 gap-3 overflow-y-auto pr-1 sm:grid-cols-3 lg:grid-cols-4">
             {filteredLibrary.map((item) => {
-              const isSelected = form.url === item.url;
+              const isSelectedForHero = form.url === item.url;
+              const isDeletable = item.folder !== "bawaan";
+              const isChecked = selectedUrls.includes(item.url);
+              const isRenaming = renamingUrl === item.url;
+
               return (
                 <div
                   key={item.id}
                   className={`group relative flex flex-col overflow-hidden rounded-2xl border bg-white/85 transition ${
-                    isSelected
+                    selectMode && isChecked
+                      ? "border-rose-500 ring-2 ring-rose-400/50"
+                      : isSelectedForHero
                       ? "border-violet-600 ring-2 ring-violet-500/40"
                       : "border-white hover:border-violet-300"
                   }`}
                 >
                   <button
                     type="button"
-                    onClick={() => handleSelectFromLibrary(item)}
-                    className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100 text-left"
+                    onClick={() => {
+                      if (selectMode) {
+                        if (isDeletable) toggleSelectUrl(item.url);
+                      } else {
+                        handleSelectFromLibrary(item);
+                      }
+                    }}
+                    className={`relative aspect-[16/10] w-full overflow-hidden bg-slate-100 text-left ${
+                      selectMode && !isDeletable ? "opacity-55 cursor-not-allowed" : ""
+                    }`}
                   >
                     {item.mediaType === "video" ? (
                       <video
@@ -995,36 +1185,104 @@ export function HeroMediaEditor({
                     <span className="absolute left-2 top-2 rounded-full bg-slate-950/70 px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-white">
                       {item.mediaType === "video" ? "VIDEO" : "FOTO"}
                     </span>
-                    {isSelected && (
-                      <span className="absolute right-2 top-2 inline-flex items-center gap-0.5 rounded-full bg-violet-600 px-2 py-0.5 text-[9px] font-bold text-white shadow">
-                        <Check className="h-2.5 w-2.5" />
-                        Dipilih
+                    {selectMode && isDeletable ? (
+                      <span
+                        className={`absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-md border shadow ${
+                          isChecked
+                            ? "border-rose-600 bg-rose-600 text-white"
+                            : "border-white/90 bg-white/85 text-transparent"
+                        }`}
+                      >
+                        <Check className="h-3.5 w-3.5" />
                       </span>
+                    ) : (
+                      isSelectedForHero && (
+                        <span className="absolute right-2 top-2 inline-flex items-center gap-0.5 rounded-full bg-violet-600 px-2 py-0.5 text-[9px] font-bold text-white shadow">
+                          <Check className="h-2.5 w-2.5" />
+                          Dipilih
+                        </span>
+                      )
                     )}
                   </button>
 
-                  <div className="flex items-center justify-between gap-1.5 p-2">
-                    <div className="min-w-0 flex-1">
-                      <p
-                        className="truncate text-[11px] font-bold text-slate-900"
-                        title={item.name}
-                      >
-                        {item.name}
-                      </p>
-                      <p className="font-mono text-[9px] text-slate-500">
-                        {item.storage === "cloudinary" ? "Cloud" : item.folder}
-                        {item.bytes ? ` · ${formatFileSize(item.bytes)}` : ""}
-                      </p>
-                    </div>
-                    {item.folder !== "bawaan" && (
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteFromLibrary(item)}
-                        title="Hapus dari library"
-                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                  <div className="p-2">
+                    {isRenaming ? (
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="text"
+                          value={renameDraft}
+                          onChange={(e) => setRenameDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleConfirmRename(item);
+                            } else if (e.key === "Escape") {
+                              setRenamingUrl(null);
+                            }
+                          }}
+                          autoFocus
+                          disabled={renamingBusy}
+                          placeholder="Nama baru..."
+                          className="min-w-0 flex-1 rounded-lg border border-violet-300 bg-white px-2 py-1 text-[11px] text-slate-900 focus:border-violet-600 focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleConfirmRename(item)}
+                          disabled={renamingBusy}
+                          title="Simpan nama"
+                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-50"
+                        >
+                          {renamingBusy ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <Check className="h-3 w-3" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRenamingUrl(null)}
+                          disabled={renamingBusy}
+                          title="Batal"
+                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between gap-1">
+                        <div className="min-w-0 flex-1">
+                          <p
+                            className="truncate text-[11px] font-bold text-slate-900"
+                            title={item.name}
+                          >
+                            {item.name}
+                          </p>
+                          <p className="font-mono text-[9px] text-slate-500">
+                            {item.storage === "cloudinary" ? "Cloud" : item.folder}
+                            {item.bytes ? ` · ${formatFileSize(item.bytes)}` : ""}
+                          </p>
+                        </div>
+                        {isDeletable && !selectMode && (
+                          <div className="flex shrink-0 items-center gap-0.5">
+                            <button
+                              type="button"
+                              onClick={() => handleStartRename(item)}
+                              title="Ubah nama file"
+                              className="flex h-6 w-6 items-center justify-center rounded-lg text-slate-400 hover:bg-violet-50 hover:text-violet-700"
+                            >
+                              <Pencil className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteFromLibrary(item)}
+                              title="Hapus dari library"
+                              className="flex h-6 w-6 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>
