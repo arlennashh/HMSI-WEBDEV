@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { getCloudinaryConfig } from "@/lib/cloudinary";
 
 export const dynamic = "force-dynamic";
 
@@ -18,15 +19,13 @@ export async function POST(request: Request) {
     );
   }
 
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
-  const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
-  const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
-
-  if (!cloudName || !apiKey || !apiSecret) {
+  const cld = getCloudinaryConfig();
+  if (!cld) {
     return NextResponse.json({
       configured: false,
     });
   }
+  const { cloudName, apiKey, apiSecret } = cld;
 
   try {
     const body = (await request.json().catch(() => ({}))) as {

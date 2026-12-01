@@ -3,6 +3,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import { NextResponse } from "next/server";
 import { canManageAttendance, getCurrentUser } from "@/lib/auth";
+import { getCloudinaryConfig } from "@/lib/cloudinary";
 import { readDb, writeDb, type MediaLibraryItem } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -18,11 +19,7 @@ interface CloudinaryResource {
 }
 
 function getCloudinaryCredentials() {
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim() || "";
-  const apiKey = process.env.CLOUDINARY_API_KEY?.trim() || "";
-  const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim() || "";
-  if (!cloudName || !apiKey || !apiSecret) return null;
-  return { cloudName, apiKey, apiSecret };
+  return getCloudinaryConfig();
 }
 
 async function fetchCloudinaryLibrary(): Promise<MediaLibraryItem[]> {

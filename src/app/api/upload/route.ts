@@ -3,6 +3,7 @@ import path from "path";
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { getCloudinaryConfig } from "@/lib/cloudinary";
 import { readDb, writeDb, type MediaLibraryItem } from "@/lib/db";
 
 const ALLOWED_IMAGE_EXT: Record<string, string> = {
@@ -43,10 +44,9 @@ async function uploadToCloudinary(
   folder: string,
   resourceType: "image" | "video"
 ): Promise<{ url: string; publicId?: string } | null> {
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
-  const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
-  const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
-  if (!cloudName || !apiKey || !apiSecret) return null;
+  const cld = getCloudinaryConfig();
+  if (!cld) return null;
+  const { cloudName, apiKey, apiSecret } = cld;
 
   const timestamp = Math.floor(Date.now() / 1000).toString();
   const targetFolder = `hmsi-usb-ypkp/${folder}`;
