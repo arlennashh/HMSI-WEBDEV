@@ -44,6 +44,11 @@ body {
   user-select: none;
 }
 
+html.superadmin-unlocked body {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 input,
 textarea,
 select,
