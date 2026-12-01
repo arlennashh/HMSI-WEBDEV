@@ -20,6 +20,7 @@ import { TopNavProgress } from "@/components/TopNavProgress";
 import { VisibilityProvider } from "@/components/VisibilityProvider";
 import { PwaNotificationProvider } from "@/components/PwaNotificationProvider";
 import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
+import { ContentProtectionGuard } from "@/components/ContentProtectionGuard";
 import { siteConfig } from "@/data/site";
 import { DEFAULT_SITE_VISIBILITY, readDb } from "@/lib/db";
 
@@ -118,6 +119,7 @@ export default async function RootLayout({
                 <DesktopMacDock />
                 <MacSpotlight />
                 <PwaInstallPrompt />
+                <ContentProtectionGuard />
               </PwaNotificationProvider>
             </MacDialogProvider>
           </VisibilityProvider>

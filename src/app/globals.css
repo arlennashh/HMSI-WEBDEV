@@ -40,6 +40,21 @@ body {
   overscroll-behavior-y: none;
   overflow-x: clip;
   transition: background-color 200ms ease-out;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input,
+textarea,
+select,
+[contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+img,
+video {
+  -webkit-user-drag: none;
 }
 
 /* Ultra-Light GPU-Only Dark/Light Switch Ripple (Strictly opacity + transform) */
