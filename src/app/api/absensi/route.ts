@@ -1,13 +1,19 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { canManageAttendance, getCurrentUser } from "@/lib/auth";
-import { canUserViewSession } from "@/lib/permissions";
+import { canUserViewSession, isUserEligibleForSession } from "@/lib/permissions";
 import {
   readDb,
   writeDb,
   type AttendanceScope,
   type AttendanceSession,
+  type SiteNotification,
 } from "@/lib/db";
+import type {
+  NotificationCategory,
+  NotificationTargetType,
+} from "@/data/notifications";
+import { sendPushToSubscribers } from "@/lib/push";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -34,6 +40,13 @@ export async function GET() {
   });
 }
 
+function isSessionUpcoming(date: string, endTime: string): boolean {
+  const end = endTime || "23:59";
+  const endMs = new Date(`${date}T${end}:00+07:00`).getTime();
+  if (Number.isNaN(endMs)) return true;
+  return endMs >= Date.now();
+}
+
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) {
@@ -56,6 +69,7 @@ export async function POST(request: Request) {
     const lateAfter = String(body?.lateAfter || "09:15").trim();
     const endTime = String(body?.endTime || "12:00").trim();
     const location = String(body?.location || "Student Center Lt. 3 USB YPKP Bandung").trim();
+    const sendNotification = body?.sendNotification !== false;
     const customToken = String(body?.tokenCode || "")
       .trim()
       .toUpperCase()
@@ -95,7 +109,96 @@ export async function POST(request: Request) {
     db.sessions.unshift(session);
     await writeDb(db);
 
-    return NextResponse.json({ ok: true, session }, { status: 201 });
+    // Kirim notifikasi otomatis (In-App + Web Push) untuk sesi yang akan datang sesuai audience!
+    let notificationResult: {
+      triggered: boolean;
+      targetLabel: string;
+      pushSent: number;
+      pushTotal: number;
+    } = {
+      triggered: false,
+      targetLabel: "",
+      pushSent: 0,
+      pushTotal: 0,
+    };
+
+    if (sendNotification && isSessionUpcoming(date, endTime)) {
+      let targetType: NotificationTargetType = "all";
+      let targetBidang: string[] | undefined;
+      let targetRoles: string[] | undefined;
+      let targetLabel = "Semua (Pengurus & Calon)";
+
+      if (bidang === "PENGURUS") {
+        targetType = "pengurus";
+        targetLabel = "Khusus Pengurus";
+      } else if (bidang === "CALON") {
+        targetType = "role";
+        targetRoles = ["calon_pengurus"];
+        targetLabel = "Khusus Calon Pengurus";
+      } else if (bidang !== "SEMUA") {
+        targetType = "bidang";
+        targetBidang = [bidang];
+        targetLabel = `Bidang: ${bidang}`;
+      }
+
+      const eligibleIds = new Set(
+        db.pengurus
+          .filter((p) => p.statusAktif === "Aktif" && isUserEligibleForSession(session, p))
+          .map((p) => p.id)
+      );
+
+      const notifId = `notif-ses-${Date.now()}-${crypto.randomBytes(2).toString("hex")}`;
+      const notifCategory: NotificationCategory =
+        type === "Rapat" ? "Rapat" : type === "Proker" ? "Proker" : "Pengumuman";
+      const notifTitle = `Absensi ${type}: ${title}`.slice(0, 120);
+      const notifBody = `Jadwal ${date} (${session.timeRange}) di ${location}. Batas terlambat ${lateAfter} WIB.`.slice(
+        0,
+        400
+      );
+
+      const pushResult = await sendPushToSubscribers(
+        {
+          id: notifId,
+          title: notifTitle,
+          body: notifBody,
+          url: "/portal",
+          category: notifCategory,
+          badgeCount: 1,
+        },
+        bidang === "SEMUA" ? null : eligibleIds
+      );
+
+      const latestDb = await readDb();
+      const autoNotif: SiteNotification = {
+        id: notifId,
+        title: notifTitle,
+        body: notifBody,
+        category: notifCategory,
+        url: "/portal",
+        createdBy: user.nama,
+        createdAt: new Date().toISOString(),
+        pushedCount: pushResult.sent,
+        targetType,
+        targetBidang,
+        targetRoles,
+        targetLabel,
+        dismissedBy: [],
+      };
+      latestDb.notifications = [autoNotif, ...(latestDb.notifications ?? [])].slice(0, 80);
+      await writeDb(latestDb);
+
+      notificationResult = {
+        triggered: true,
+        targetLabel,
+        pushSent: pushResult.sent,
+        pushTotal: pushResult.total,
+      };
+    }
+
+    return NextResponse.json(
+      { ok: true, session, notificationResult },
+      { status: 201 }
+    );
   } catch {
     return NextResponse.json(
       { error: "Gagal membuat sesi absensi kegiatan." },

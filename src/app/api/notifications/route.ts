@@ -21,6 +21,7 @@ const ALLOWED_CATEGORIES: NotificationCategory[] = [
 
 const ALLOWED_TARGET_TYPES: NotificationTargetType[] = [
   "all",
+  "pengurus",
   "bidang",
   "role",
   "users",
@@ -167,9 +168,16 @@ export async function POST(request: Request) {
 
     // Resolve recipient user IDs & human-readable label
     let resolvedUserIds: Set<string> | null = null;
-    let targetLabel = "Semua Pengurus";
+    let targetLabel = "Semua (Pengurus & Calon)";
 
-    if (targetType === "bidang") {
+    if (targetType === "pengurus") {
+      resolvedUserIds = new Set(
+        db.pengurus
+          .filter((p) => p.role !== "calon_pengurus")
+          .map((p) => p.id)
+      );
+      targetLabel = "Khusus Pengurus";
+    } else if (targetType === "bidang") {
       resolvedUserIds = new Set(
         db.pengurus
           .filter((p) => targetBidang.includes(p.bidang))

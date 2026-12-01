@@ -381,6 +381,7 @@ export function PortalClient({
   const [newSesLateAfter, setNewSesLateAfter] = useState("09:15");
   const [newSesEnd, setNewSesEnd] = useState("12:00");
   const [newSesLoc, setNewSesLoc] = useState("Student Center Lt. 3 USB YPKP Bandung");
+  const [newSesSendNotif, setNewSesSendNotif] = useState(true);
 
   // Admin Manual Mark Attendance
   const [manualUserId, setManualUserId] = useState(initialPengurus[0]?.id ?? "");
@@ -802,6 +803,7 @@ export function PortalClient({
           lateAfter: newSesLateAfter,
           endTime: newSesEnd,
           location: newSesLoc,
+          sendNotification: newSesSendNotif,
         }),
       });
       const json = await res.json();
@@ -812,10 +814,20 @@ export function PortalClient({
       setSelectedSessionId(created.id);
       setNewSesTitle("");
       setShowNewSession(false);
-      showNotice(
-        "ok",
-        `Sesi "${created.title}" dibuka! Barcode 30 detik aktif otomatis.`
-      );
+
+      const nr = json.notificationResult;
+      if (nr?.triggered) {
+        window.dispatchEvent(new Event("hmsi-notifications-refresh"));
+        showNotice(
+          "ok",
+          `Sesi "${created.title}" dibuka! Notifikasi otomatis dikirim ke ${nr.targetLabel} (Push: ${nr.pushSent}/${nr.pushTotal} perangkat).`
+        );
+      } else {
+        showNotice(
+          "ok",
+          `Sesi "${created.title}" dibuka! Barcode 30 detik aktif otomatis.`
+        );
+      }
     } catch (err) {
       showNotice("err", err instanceof Error ? err.message : "Gagal membuat sesi.");
     } finally {
@@ -1654,6 +1666,21 @@ export function PortalClient({
                     placeholder="Lokasi kegiatan"
                     className="macos-input rounded-xl px-3.5 py-2.5 text-xs sm:col-span-2 lg:col-span-4"
                   />
+
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-2xl border border-violet-200/70 bg-violet-50/55 px-3.5 py-2.5 text-xs text-violet-950 sm:col-span-2 lg:col-span-4">
+                    <input
+                      type="checkbox"
+                      checked={newSesSendNotif}
+                      onChange={(e) => setNewSesSendNotif(e.target.checked)}
+                      className="h-4 w-4 rounded accent-violet-600"
+                    />
+                    <span>
+                      <strong className="font-bold">
+                        Kirim Push & Notifikasi Otomatis
+                      </strong>{" "}
+                      ke peserta sesuai pilihan audience di atas (khusus jadwal yang akan datang).
+                    </span>
+                  </label>
                 </div>
                 <div className="flex justify-end gap-2">
                   <button

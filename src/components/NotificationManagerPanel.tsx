@@ -103,6 +103,9 @@ export function NotificationManagerPanel({
 
   const estimatedRecipientCount = useMemo(() => {
     if (targetType === "all") return pengurusList.length;
+    if (targetType === "pengurus") {
+      return pengurusList.filter((p) => p.role !== "calon_pengurus").length;
+    }
     if (targetType === "bidang") {
       return pengurusList.filter((p) => targetBidang.includes(p.bidang)).length;
     }
@@ -164,7 +167,9 @@ export function NotificationManagerPanel({
 
     const targetDesc =
       targetType === "all"
-        ? `semua akun pengurus (${pengurusList.length} akun)`
+        ? `semua akun (${pengurusList.length} pengurus & calon)`
+        : targetType === "pengurus"
+        ? `Khusus Pengurus (${estimatedRecipientCount} akun)`
         : targetType === "bidang"
         ? `Bidang ${targetBidang.join(", ")} (${estimatedRecipientCount} akun)`
         : targetType === "role"
@@ -340,9 +345,10 @@ export function NotificationManagerPanel({
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             {[
-              { value: "all" as const, label: "Semua Pengurus" },
+              { value: "pengurus" as const, label: "Khusus Pengurus" },
+              { value: "all" as const, label: "Semua (+ Calon)" },
               { value: "bidang" as const, label: "Per Bidang" },
               { value: "role" as const, label: "Per Role" },
               { value: "users" as const, label: "Pilih Orang" },

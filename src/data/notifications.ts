@@ -5,7 +5,12 @@ export type NotificationCategory =
   | "Rapat"
   | "Sistem";
 
-export type NotificationTargetType = "all" | "bidang" | "role" | "users";
+export type NotificationTargetType =
+  | "all"
+  | "pengurus"
+  | "bidang"
+  | "role"
+  | "users";
 
 export interface SiteNotification {
   id: string;
@@ -51,6 +56,9 @@ export function isNotificationTargetedToUser(
 ): boolean {
   const targetType = notif.targetType ?? "all";
   if (targetType === "all") return true;
+  if (targetType === "pengurus") {
+    return user.role !== "calon_pengurus";
+  }
   if (targetType === "bidang") {
     return Array.isArray(notif.targetBidang) && notif.targetBidang.includes(user.bidang);
   }
