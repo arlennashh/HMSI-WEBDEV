@@ -130,6 +130,19 @@ export interface AttendanceSession {
   createdAt: string;
 }
 
+export interface MediaLibraryItem {
+  id: string;
+  url: string;
+  mediaType: "image" | "video";
+  name: string;
+  folder: string;
+  storage: "cloudinary" | "local" | "inline" | "external";
+  publicId?: string;
+  bytes?: number;
+  createdBy?: string;
+  createdAt: string;
+}
+
 export interface DatabaseSchema {
   schemaVersion: number;
   pengurus: PengurusRecord[];
@@ -151,6 +164,7 @@ export interface DatabaseSchema {
   notifications: SiteNotification[];
   pushSubscriptions: PushSubscriptionRecord[];
   vapidKeys?: VapidKeyPair;
+  mediaLibrary?: MediaLibraryItem[];
 }
 
 // Version 8: Tambah heroMedia (foto/video beranda), notifications, pushSubscriptions & vapidKeys untuk PWA Push
@@ -566,6 +580,10 @@ function normalizeDb(parsed: Partial<DatabaseSchema>): {
       ? parsed.vapidKeys
       : undefined;
 
+  const mediaLibrary = Array.isArray(parsed.mediaLibrary)
+    ? parsed.mediaLibrary
+    : [];
+
   return {
     db: {
       schemaVersion: CURRENT_SCHEMA_VERSION,
@@ -588,6 +606,7 @@ function normalizeDb(parsed: Partial<DatabaseSchema>): {
       notifications,
       pushSubscriptions,
       vapidKeys,
+      mediaLibrary,
     },
     needsPersist,
   };

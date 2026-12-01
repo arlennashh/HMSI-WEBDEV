@@ -3,9 +3,11 @@ import path from "path";
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { readDb, writeDb, type MediaLibraryItem } from "@/lib/db";
 
 const ALLOWED_IMAGE_EXT: Record<string, string> = {
   "image/jpeg": ".jpg",
+  "image/jpg": ".jpg",
   "image/png": ".png",
   "image/webp": ".webp",
   "image/gif": ".gif",
@@ -21,15 +23,29 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 const MAX_VIDEO_BYTES = 25 * 1024 * 1024; // 25 MB
 const MAX_INLINE_FALLBACK_BYTES = 1.2 * 1024 * 1024; // 1.2 MB untuk fallback serverless read-only
 
+async function recordToLibrary(item: MediaLibraryItem): Promise<void> {
+  try {
+    const db = await readDb();
+    const list = Array.isArray(db.mediaLibrary) ? db.mediaLibrary : [];
+    db.mediaLibrary = [item, ...list.filter((m) => m.url !== item.url)].slice(
+      0,
+      120
+    );
+    await writeDb(db);
+  } catch {
+    // non-fatal
+  }
+}
+
 async function uploadToCloudinary(
   bytes: Buffer,
   mimeType: string,
   folder: string,
   resourceType: "image" | "video"
-): Promise<string | null> {
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
-  const apiKey = process.env.CLOUDINARY_API_KEY;
-  const apiSecret = process.env.CLOUDINARY_API_SECRET;
+): Promise<{ url: string; publicId?: string } | null> {
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
+  const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
+  const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
   if (!cloudName || !apiKey || !apiSecret) return null;
 
   const timestamp = Math.floor(Date.now() / 1000).toString();
@@ -48,17 +64,28 @@ async function uploadToCloudinary(
     `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/${resourceType}/upload`,
     { method: "POST", body: payload }
   );
-  if (!res.ok) {
-    throw new Error("Upload ke Cloudinary gagal.");
+  const json = (await res.json().catch(() => ({}))) as {
+    secure_url?: string;
+    public_id?: string;
+    error?: { message?: string };
+  };
+  if (!res.ok || !json.secure_url) {
+    throw new Error(
+      json?.error?.message
+        ? `Cloudinary: ${json.error.message}`
+        : `Upload ke Cloudinary gagal (HTTP ${res.status}).`
+    );
   }
-  const json = (await res.json()) as { secure_url?: string };
-  return json.secure_url || null;
+  return { url: json.secure_url, publicId: json.public_id };
 }
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) {
-    return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
+    return NextResponse.json(
+      { error: "Silakan login terlebih dahulu." },
+      { status: 401 }
+    );
   }
 
   try {
@@ -69,7 +96,10 @@ export async function POST(request: Request) {
       .toLowerCase();
 
     if (!(file instanceof File)) {
-      return NextResponse.json({ error: "File media tidak ditemukan." }, { status: 400 });
+      return NextResponse.json(
+        { error: "File media tidak ditemukan." },
+        { status: 400 }
+      );
     }
 
     const isVideo = Boolean(ALLOWED_VIDEO_EXT[file.type]);
@@ -77,14 +107,15 @@ export async function POST(request: Request) {
     if (!ext) {
       return NextResponse.json(
         {
-          error:
-            "Format file harus gambar (JPG, PNG, WEBP, GIF) atau video (MP4, WEBM, MOV).",
+          error: `Format "${file.type || "tidak dikenal"}" tidak didukung. Gunakan gambar (JPG, PNG, WEBP, GIF) atau video (MP4, WEBM, MOV).`,
         },
         { status: 400 }
       );
     }
 
-    const safeFolder = ["avatars", "berita", "proker", "galeri", "hero"].includes(folder)
+    const safeFolder = ["avatars", "berita", "proker", "galeri", "hero"].includes(
+      folder
+    )
       ? folder
       : "general";
 
@@ -107,7 +138,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error: isVideo
-            ? "Ukuran video maksimal 25 MB. Untuk video lebih besar, gunakan link YouTube."
+            ? "Ukuran video maksimal 25 MB. Untuk video lebih besar, gunakan Cloudinary atau link YouTube."
             : "Ukuran gambar maksimal 5 MB.",
         },
         { status: 400 }
@@ -115,19 +146,33 @@ export async function POST(request: Request) {
     }
 
     const bytes = Buffer.from(await file.arrayBuffer());
+    const originalName = (file.name || `${safeFolder}${ext}`).slice(0, 120);
 
-    // Tier 1: Cloudinary CDN (jika env CLOUDINARY_* dikonfigurasi pada hosting gratis)
-    const cloudUrl = await uploadToCloudinary(
+    // Tier 1: Cloudinary CDN
+    const cloudResult = await uploadToCloudinary(
       bytes,
       file.type,
       safeFolder,
       isVideo ? "video" : "image"
     );
-    if (cloudUrl) {
+    if (cloudResult) {
+      await recordToLibrary({
+        id: `media-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`,
+        url: cloudResult.url,
+        mediaType: isVideo ? "video" : "image",
+        name: originalName,
+        folder: safeFolder,
+        storage: "cloudinary",
+        publicId: cloudResult.publicId,
+        bytes: bytes.length,
+        createdBy: user.nama,
+        createdAt: new Date().toISOString(),
+      });
       return NextResponse.json(
         {
           ok: true,
-          url: cloudUrl,
+          url: cloudResult.url,
+          publicId: cloudResult.publicId,
           storage: "cloudinary",
           mediaType: isVideo ? "video" : "image",
         },
@@ -144,10 +189,22 @@ export async function POST(request: Request) {
       const uploadDir = path.join(process.cwd(), "public", "uploads");
       await fs.mkdir(uploadDir, { recursive: true });
       await fs.writeFile(path.join(uploadDir, filename), bytes);
+      const localUrl = `/uploads/${filename}`;
+      await recordToLibrary({
+        id: `media-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`,
+        url: localUrl,
+        mediaType: isVideo ? "video" : "image",
+        name: originalName,
+        folder: safeFolder,
+        storage: "local",
+        bytes: bytes.length,
+        createdBy: user.nama,
+        createdAt: new Date().toISOString(),
+      });
       return NextResponse.json(
         {
           ok: true,
-          url: `/uploads/${filename}`,
+          url: localUrl,
           storage: "local",
           mediaType: isVideo ? "video" : "image",
         },
@@ -158,30 +215,46 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             error:
-              "Upload file video langsung di hosting serverless memerlukan konfigurasi env CLOUDINARY_*. Alternatifnya, gunakan opsi link YouTube atau URL video eksternal.",
+              "Upload file video langsung di Vercel membutuhkan variabel CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, & CLOUDINARY_API_SECRET di Environment Variables Vercel. Alternatif cepat: gunakan tab Link YouTube.",
           },
           { status: 413 }
         );
       }
-      // Tier 3: Fallback otomatis untuk hosting serverless read-only (mis. Vercel tanpa Cloudinary)
+      // Tier 3: Fallback inline untuk hosting serverless read-only (mis. Vercel tanpa Cloudinary)
       if (bytes.length > MAX_INLINE_FALLBACK_BYTES) {
         return NextResponse.json(
           {
             error:
-              "Ukuran gambar terlalu besar untuk mode serverless tanpa Cloudinary (maksimal 1.2 MB). Kompres gambar atau tambahkan env CLOUDINARY_*.",
+              "Ukuran gambar masih > 1.2 MB untuk mode serverless tanpa Cloudinary. Kompres gambar atau tambahkan env CLOUDINARY_* di Vercel.",
           },
           { status: 413 }
         );
       }
       const dataUrl = `data:${file.type};base64,${bytes.toString("base64")}`;
+      await recordToLibrary({
+        id: `media-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`,
+        url: dataUrl,
+        mediaType: "image",
+        name: originalName,
+        folder: safeFolder,
+        storage: "inline",
+        bytes: bytes.length,
+        createdBy: user.nama,
+        createdAt: new Date().toISOString(),
+      });
       return NextResponse.json(
         { ok: true, url: dataUrl, storage: "inline", mediaType: "image" },
         { status: 201 }
       );
     }
-  } catch {
+  } catch (err) {
     return NextResponse.json(
-      { error: "Gagal mengunggah media." },
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : "Gagal mengunggah media. Periksa format dan ukuran file.",
+      },
       { status: 500 }
     );
   }
