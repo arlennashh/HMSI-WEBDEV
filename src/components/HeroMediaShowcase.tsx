@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import Link from "next/link";
-import { ChevronRight, Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import {
   buildYouTubeEmbedUrl,
   DEFAULT_HERO_MEDIA,
@@ -23,8 +23,6 @@ export function HeroMediaShowcase({
   previewMode = false,
 }: HeroMediaShowcaseProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [isMuted, setIsMuted] = useState(media.muted);
-  const [isPaused, setIsPaused] = useState(!media.autoplay);
 
   const ytId =
     media.mediaType === "youtube" ? extractYouTubeId(media.url) : null;
@@ -46,28 +44,36 @@ export function HeroMediaShowcase({
     Boolean(media.ctaLabel?.trim()) &&
     Boolean(media.ctaHref?.trim());
 
-  const toggleMute = () => {
-    if (!videoRef.current) return;
-    const next = !isMuted;
-    videoRef.current.muted = next;
-    setIsMuted(next);
-  };
+  // Sync mute, loop, and autoplay reliably across desktop, Android, and iOS Safari
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el || media.mediaType !== "video") return;
 
-  const togglePlay = () => {
-    if (!videoRef.current) return;
-    if (videoRef.current.paused) {
-      videoRef.current.play().catch(() => undefined);
-      setIsPaused(false);
+    el.defaultMuted = media.muted;
+    el.muted = media.muted;
+    el.loop = media.loop;
+
+    if (media.autoplay) {
+      const playPromise = el.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(() => {
+          // If browser blocks unmuted autoplay, fallback to muted autoplay so video never freezes
+          if (!el.muted) {
+            el.muted = true;
+            el.play().catch(() => undefined);
+          }
+        });
+      }
     } else {
-      videoRef.current.pause();
-      setIsPaused(true);
+      el.pause();
     }
-  };
+  }, [media.mediaType, media.url, media.autoplay, media.muted, media.loop]);
 
   return (
     <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-violet-100/40 ring-1 ring-white/80">
       {media.mediaType === "youtube" && ytId ? (
         <iframe
+          key={`${ytId}-${media.autoplay}-${media.muted}-${media.loop}-${media.controls}`}
           src={buildYouTubeEmbedUrl(ytId, {
             autoplay: media.autoplay,
             muted: media.muted,
@@ -75,55 +81,32 @@ export function HeroMediaShowcase({
             controls: media.controls,
           })}
           title={media.alt || "Video HMSI USB YPKP Bandung"}
-          className="h-full w-full border-0"
+          className={`h-full w-full border-0 ${
+            !media.controls && media.autoplay ? "pointer-events-none" : ""
+          }`}
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-          allowFullScreen
+          allowFullScreen={media.controls}
         />
       ) : media.mediaType === "video" && media.url ? (
-        <>
-          <video
-            key={`${media.url}-${media.autoplay}-${media.loop}-${media.controls}`}
-            ref={videoRef}
-            src={media.url}
-            poster={media.posterUrl || undefined}
-            autoPlay={media.autoplay}
-            muted={media.autoplay ? true : isMuted}
-            loop={media.loop}
-            controls={media.controls}
-            playsInline
-            onPlay={() => setIsPaused(false)}
-            onPause={() => setIsPaused(true)}
-            className="h-full w-full object-cover"
-          />
-          {!media.controls && (
-            <div className="absolute right-3 top-3 z-20 flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={togglePlay}
-                aria-label={isPaused ? "Putar video" : "Jeda video"}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-white/40 bg-violet-950/65 text-white backdrop-blur-md transition hover:bg-violet-950/85"
-              >
-                {isPaused ? (
-                  <Play className="h-3.5 w-3.5 translate-x-[0.5px]" />
-                ) : (
-                  <Pause className="h-3.5 w-3.5" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={toggleMute}
-                aria-label={isMuted ? "Aktifkan suara" : "Bisukan suara"}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-white/40 bg-violet-950/65 text-white backdrop-blur-md transition hover:bg-violet-950/85"
-              >
-                {isMuted ? (
-                  <VolumeX className="h-3.5 w-3.5" />
-                ) : (
-                  <Volume2 className="h-3.5 w-3.5" />
-                )}
-              </button>
-            </div>
-          )}
-        </>
+        <video
+          key={`${media.url}-${media.controls}-${media.autoplay}-${media.muted}-${media.loop}`}
+          ref={videoRef}
+          src={media.url}
+          poster={media.posterUrl || undefined}
+          autoPlay={media.autoplay}
+          muted={media.muted}
+          loop={media.loop}
+          controls={media.controls}
+          controlsList={
+            media.controls ? "nodownload" : "nodownload nofullscreen noremoteplayback"
+          }
+          disablePictureInPicture={!media.controls}
+          disableRemotePlayback={!media.controls}
+          playsInline
+          className={`h-full w-full object-cover ${
+            !media.controls ? "pointer-events-none" : ""
+          }`}
+        />
       ) : (
         <img
           src={media.url || DEFAULT_HERO_MEDIA.url}
