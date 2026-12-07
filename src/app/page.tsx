@@ -63,25 +63,34 @@ export default async function HomePage() {
           <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
             {/* Left Copy */}
             <div className="lg:col-span-6">
-              <div className="inline-flex items-center gap-2 rounded-full liquid-glass px-4 py-1.5 text-xs font-mono font-semibold text-violet-900">
+              <div
+                data-gsap="hero-item"
+                className="inline-flex items-center gap-2 rounded-full liquid-glass px-4 py-1.5 text-xs font-mono font-semibold text-violet-900"
+              >
                 <Sparkles className="h-3.5 w-3.5 text-violet-600" />
                 <span>
                   {siteConfig.shortCampus} · {siteConfig.cabinet}
                 </span>
               </div>
 
-              <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl lg:text-[3.35rem] lg:leading-[1.08]">
+              <h1
+                data-gsap="hero-item"
+                className="mt-6 text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl lg:text-[3.35rem] lg:leading-[1.08]"
+              >
                 Himpunan Mahasiswa{" "}
                 <span className="text-gradient-purple">Sistem Informasi</span>
               </h1>
 
-              <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg">
+              <p
+                data-gsap="hero-item"
+                className="mt-5 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg"
+              >
                 {anyInfoHidden
                   ? `Portal resmi Himpunan Mahasiswa Sistem Informasi ${siteConfig.campus}. Sebagian informasi organisasi sedang disesuaikan selama masa kegiatan berlangsung.`
                   : `${siteConfig.tagline} Pusat informasi kegiatan, arahan 5 bidang kerja GBHPK, publikasi, serta kanal aspirasi mahasiswa Sistem Informasi ${siteConfig.campus}.`}
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center gap-3.5">
+              <div data-gsap="hero-item" className="mt-8 flex flex-wrap items-center gap-3.5">
                 {!vis.hideBidang && (
                   <Link
                     href="/bidang"
@@ -120,7 +129,10 @@ export default async function HomePage() {
 
               {/* Micro-highlights */}
               {!vis.hideBidang && !vis.hideTentang && (
-                <div className="mt-9 flex flex-wrap items-center gap-2.5 text-xs font-medium text-slate-600">
+                <div
+                  data-gsap="hero-item"
+                  className="mt-9 flex flex-wrap items-center gap-2.5 text-xs font-medium text-slate-600"
+                >
                   {[
                     "5 Bidang Kerja Resmi",
                     "Berlandaskan PD/PRT & GBHPK",
@@ -139,7 +151,7 @@ export default async function HomePage() {
             </div>
 
             {/* Right macOS Liquid Glass Showcase Window */}
-            <div className="lg:col-span-6">
+            <div data-gsap="hero-media" className="lg:col-span-6">
               <div className="liquid-glass-strong overflow-hidden rounded-3xl">
                 <MacWindowHeader
                   title={`${siteConfig.name} ${siteConfig.shortCampus} — Beranda`}
