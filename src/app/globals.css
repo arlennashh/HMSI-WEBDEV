@@ -857,3 +857,34 @@ html.dark .text-slate-400 {
   color: #94a3b8 !important;
 }
 
+/* Desktop horizontal breathing room (prevents content sitting too close to viewport edges) */
+@media (min-width: 1024px) {
+  main {
+    padding-inline: 1.5rem;
+  }
+
+  .navbar-header-wrap,
+  footer {
+    padding-inline: 3.5rem !important;
+  }
+}
+
+@media (min-width: 1280px) {
+  main {
+    padding-inline: 2.5rem;
+  }
+
+  .navbar-header-wrap {
+    padding-inline: 3.5rem !important;
+  }
+
+  footer {
+    padding-inline: 4.5rem !important;
+  }
+
+  .max-w-7xl {
+    max-width: 76rem;
+  }
+}
+
+
