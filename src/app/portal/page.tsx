@@ -15,6 +15,10 @@ export const metadata: Metadata = {
   title: "Portal Absensi, CMS & Profil Pengurus",
   description:
     "Sistem absensi kegiatan/agenda/proker, profil pribadi pengurus, database pengurus, dan CMS konten HMSI USB YPKP Bandung.",
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 export const dynamic = "force-dynamic";

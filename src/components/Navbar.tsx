@@ -19,6 +19,7 @@ import { useMacDialog } from "@/components/MacDialogProvider";
 import { useTheme } from "@/components/ThemeProvider";
 import { isHrefHidden, useVisibility } from "@/components/VisibilityProvider";
 import { NotificationBell } from "@/components/NotificationBell";
+import { SmartImage } from "@/components/SmartImage";
 
 const ALL_NAV_ITEMS = [
   { label: "Beranda", href: "/" },
@@ -245,9 +246,11 @@ export function Navbar() {
                   className="btn-purple-glass inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-semibold"
                 >
                   {user.avatarUrl ? (
-                    <img
+                    <SmartImage
                       src={user.avatarUrl}
                       alt={user.nama}
+                      width={16}
+                      height={16}
                       className="h-4 w-4 rounded-full object-cover ring-1 ring-white/70"
                     />
                   ) : (

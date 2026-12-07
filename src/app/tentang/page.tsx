@@ -1,4 +1,5 @@
 import React from "react";
+import { SmartImage } from "@/components/SmartImage";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -20,6 +21,12 @@ import { HiddenPageNotice } from "@/components/HiddenPageNotice";
 export const metadata: Metadata = {
   title: "Tentang Kami",
   description: `Profil organisasi ${siteConfig.fullName} ${siteConfig.shortCampus}.`,
+  alternates: { canonical: "/tentang" },
+  openGraph: {
+    title: `Tentang Kami | ${siteConfig.name} ${siteConfig.shortCampus}`,
+    description: `Profil organisasi ${siteConfig.fullName} ${siteConfig.shortCampus}.`,
+    url: "/tentang",
+  },
 };
 
 export const dynamic = "force-dynamic";
@@ -269,11 +276,11 @@ export default async function TentangPage() {
               >
                 <div className="flex items-center gap-4">
                   {avatarUrl ? (
-                    <img
+                    <SmartImage
                       src={avatarUrl}
                       alt={member.name}
-                      loading="lazy"
-                      decoding="async"
+                      width={48}
+                      height={48}
                       className="h-12 w-12 shrink-0 rounded-2xl object-cover shadow-md ring-2 ring-white/80"
                     />
                   ) : (

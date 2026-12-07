@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Award,
@@ -151,11 +151,9 @@ export function PortalOrgPanel({
   const [kasPayments, setKasPayments] = useState<KasPayment[]>(() =>
     Array.isArray(initialKasPayments) ? initialKasPayments : []
   );
-  const [kasMonth, setKasMonth] = useState(() =>
-    new Date().toISOString().slice(0, 7)
-  );
+  const [kasMonth, setKasMonth] = useState("");
   const [kasNominal, setKasNominal] = useState(10000);
-  const [fDate, setFDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [fDate, setFDate] = useState("");
   const [fType, setFType] = useState<FinanceType>("Pemasukan");
   const [fCategory, setFCategory] = useState("Uang Kas");
   const [fTitle, setFTitle] = useState("");
@@ -259,7 +257,7 @@ export function PortalOrgPanel({
   >("date_desc");
   const [dTitle, setDTitle] = useState("");
   const [dCategory, setDCategory] = useState<DocumentCategory>("Notulensi Rapat");
-  const [dDate, setDDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [dDate, setDDate] = useState("");
   const [dUrl, setDUrl] = useState("");
   const [dSummary, setDSummary] = useState("");
 
@@ -347,7 +345,16 @@ export function PortalOrgPanel({
     Array.isArray(initialAgendas) ? initialAgendas : []
   );
   const [agTitle, setAgTitle] = useState("");
-  const [agDate, setAgDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [agDate, setAgDate] = useState("");
+
+  useEffect(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    const month = today.slice(0, 7);
+    setKasMonth((prev) => prev || month);
+    setFDate((prev) => prev || today);
+    setDDate((prev) => prev || today);
+    setAgDate((prev) => prev || today);
+  }, []);
   const [agStart, setAgStart] = useState("09:00");
   const [agEnd, setAgEnd] = useState("12:00");
   const [agLoc, setAgLoc] = useState("Student Center Lt. 3 USB YPKP Bandung");

@@ -3,6 +3,7 @@
 import React, { useEffect, useRef } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import { SmartImage } from "@/components/SmartImage";
 import {
   buildYouTubeEmbedUrl,
   DEFAULT_HERO_MEDIA,
@@ -108,10 +109,13 @@ export function HeroMediaShowcase({
           }`}
         />
       ) : (
-        <img
+        <SmartImage
           src={media.url || DEFAULT_HERO_MEDIA.url}
           alt={media.alt || DEFAULT_HERO_MEDIA.alt}
-          className="h-full w-full object-cover"
+          fill
+          priority={!previewMode}
+          sizes="(max-width: 1024px) 100vw, 50vw"
+          className="object-cover"
         />
       )}
 

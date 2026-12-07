@@ -9,6 +9,12 @@ import { readDb } from "@/lib/db";
 export const metadata: Metadata = {
   title: "Kontak & Kerja Sama",
   description: `Informasi sekretariat, media sosial, dan pengajuan kerja sama ${siteConfig.fullName}.`,
+  alternates: { canonical: "/kontak" },
+  openGraph: {
+    title: `Kontak & Kerja Sama | ${siteConfig.name} ${siteConfig.shortCampus}`,
+    description: `Informasi sekretariat, media sosial, dan pengajuan kerja sama ${siteConfig.fullName}.`,
+    url: "/kontak",
+  },
 };
 
 export const dynamic = "force-dynamic";

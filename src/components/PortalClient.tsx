@@ -376,12 +376,16 @@ export function PortalClient({
   const [newSesTitle, setNewSesTitle] = useState("");
   const [newSesType, setNewSesType] = useState<AttendanceSession["type"]>("Proker");
   const [newSesBidang, setNewSesBidang] = useState<AttendanceScope>("PENGURUS");
-  const [newSesDate, setNewSesDate] = useState(new Date().toISOString().slice(0, 10));
+  const [newSesDate, setNewSesDate] = useState("");
   const [newSesStart, setNewSesStart] = useState("09:00");
   const [newSesLateAfter, setNewSesLateAfter] = useState("09:15");
   const [newSesEnd, setNewSesEnd] = useState("12:00");
   const [newSesLoc, setNewSesLoc] = useState("Student Center Lt. 3 USB YPKP Bandung");
   const [newSesSendNotif, setNewSesSendNotif] = useState(true);
+
+  useEffect(() => {
+    setNewSesDate((prev) => prev || new Date().toISOString().slice(0, 10));
+  }, []);
 
   // Admin Manual Mark Attendance
   const [manualUserId, setManualUserId] = useState(initialPengurus[0]?.id ?? "");

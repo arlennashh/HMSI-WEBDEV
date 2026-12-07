@@ -38,13 +38,29 @@ function recordFailure(key: string) {
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const identifier = String(body?.identifier || "").trim().toLowerCase();
-    const password = String(body?.password || "");
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json(
+        { error: "Format permintaan tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    const rawIdentifier = typeof body.identifier === "string" ? body.identifier : "";
+    const rawPassword = typeof body.password === "string" ? body.password : "";
+    const identifier = rawIdentifier.replace(/[\u0000-\u001F\u007F]/g, "").trim().toLowerCase();
+    const password = rawPassword;
 
     if (!identifier || !password) {
       return NextResponse.json(
         { error: "NPM/NPP dan kata sandi wajib diisi." },
+        { status: 400 }
+      );
+    }
+
+    if (identifier.length > 120 || password.length > 128) {
+      return NextResponse.json(
+        { error: "Panjang NPM/NPP atau kata sandi melebihi batas wajar." },
         { status: 400 }
       );
     }

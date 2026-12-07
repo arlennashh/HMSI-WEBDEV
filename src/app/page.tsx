@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -19,6 +20,19 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { BidangIcon } from "@/components/BidangIcon";
 import { MacWindowHeader } from "@/components/MacWindowHeader";
 import { HeroMediaShowcase } from "@/components/HeroMediaShowcase";
+import { SmartImage } from "@/components/SmartImage";
+
+export const metadata: Metadata = {
+  title: `${siteConfig.name} ${siteConfig.shortCampus} | ${siteConfig.fullName}`,
+  description: siteConfig.description,
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: `${siteConfig.name} ${siteConfig.shortCampus} — ${siteConfig.cabinet}`,
+    description: siteConfig.description,
+    url: "/",
+    type: "website",
+  },
+};
 
 export const dynamic = "force-dynamic";
 
@@ -333,12 +347,12 @@ export default async function HomePage() {
                 className="group liquid-glass liquid-hover flex flex-col overflow-hidden rounded-3xl"
               >
                 <div className="relative aspect-[16/10] overflow-hidden bg-violet-100/40">
-                  <img
+                  <SmartImage
                     src={program.image}
                     alt={program.title}
-                    loading="lazy"
-                    decoding="async"
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    fill
+                    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                    className="object-cover transition-transform duration-300 group-hover:scale-105"
                   />
                   <span
                     className={`absolute left-3.5 top-3.5 rounded-full px-3 py-1 font-mono text-[11px] font-semibold border border-white/30 ${
@@ -408,13 +422,13 @@ export default async function HomePage() {
                 href={`/berita/${article.slug}`}
                 className="group liquid-glass liquid-hover flex flex-col overflow-hidden rounded-3xl"
               >
-                <div className="aspect-[16/10] overflow-hidden bg-violet-100/40">
-                  <img
+                <div className="relative aspect-[16/10] overflow-hidden bg-violet-100/40">
+                  <SmartImage
                     src={article.image}
                     alt={article.title}
-                    loading="lazy"
-                    decoding="async"
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    fill
+                    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                    className="object-cover transition-transform duration-300 group-hover:scale-105"
                   />
                 </div>
                 <div className="flex flex-1 flex-col p-6">
@@ -467,12 +481,12 @@ export default async function HomePage() {
                 className="group liquid-glass liquid-hover flex flex-col overflow-hidden rounded-3xl"
               >
                 <div className="relative aspect-[16/10] overflow-hidden bg-violet-100/40">
-                  <img
+                  <SmartImage
                     src={item.image}
                     alt={item.name}
-                    loading="lazy"
-                    decoding="async"
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    fill
+                    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                    className="object-cover transition-transform duration-300 group-hover:scale-105"
                   />
                   <span className="absolute left-3.5 top-3.5 rounded-full border border-white/30 bg-violet-700/90 px-3 py-1 font-mono text-[11px] font-semibold text-white">
                     {item.status}

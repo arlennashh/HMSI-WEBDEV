@@ -9,6 +9,12 @@ import { HiddenPageNotice } from "@/components/HiddenPageNotice";
 export const metadata: Metadata = {
   title: "Merchandise & Pre-Order BEKRAF",
   description: `Etalase resmi Kemeja SI, PDH HMSI, dan merchandise kreatif Bidang BEKRAF ${siteConfig.fullName} ${siteConfig.shortCampus}.`,
+  alternates: { canonical: "/merch" },
+  openGraph: {
+    title: `Merchandise & Pre-Order BEKRAF | ${siteConfig.name} ${siteConfig.shortCampus}`,
+    description: `Etalase resmi Kemeja SI, PDH HMSI, dan merchandise kreatif Bidang BEKRAF ${siteConfig.fullName} ${siteConfig.shortCampus}.`,
+    url: "/merch",
+  },
 };
 
 export const dynamic = "force-dynamic";

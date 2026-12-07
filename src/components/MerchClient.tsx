@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { SmartImage } from "@/components/SmartImage";
 import { createPortal } from "react-dom";
 import { ShoppingBag, MessageCircle, X, Tag, CheckCircle2 } from "lucide-react";
 import type { MerchCategory, MerchItem } from "@/data/extras";
@@ -112,12 +113,12 @@ export function MerchClient({ initialItems }: { initialItems: MerchItem[] }) {
                 className="group liquid-glass liquid-hover flex flex-col overflow-hidden rounded-3xl"
               >
                 <div className="relative aspect-[16/10] overflow-hidden bg-violet-100/40">
-                  <img
+                  <SmartImage
                     src={item.image}
                     alt={item.name}
-                    loading="lazy"
-                    decoding="async"
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    fill
+                    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                    className="object-cover transition-transform duration-300 group-hover:scale-105"
                   />
                   <span
                     className={`absolute left-3.5 top-3.5 rounded-full border border-white/30 px-3 py-1 font-mono text-[11px] font-semibold ${
@@ -217,9 +218,11 @@ export function MerchClient({ initialItems }: { initialItems: MerchItem[] }) {
                 className="flex-1 overflow-y-auto p-6 space-y-4"
               >
                 <div className="flex items-center gap-3.5 rounded-2xl liquid-glass-subtle p-3.5">
-                  <img
+                  <SmartImage
                     src={selected.image}
                     alt={selected.name}
+                    width={80}
+                    height={64}
                     className="h-16 w-20 shrink-0 rounded-xl object-cover"
                   />
                   <div className="min-w-0">

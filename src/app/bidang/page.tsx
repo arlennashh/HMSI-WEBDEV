@@ -9,6 +9,12 @@ import { HiddenPageNotice } from "@/components/HiddenPageNotice";
 export const metadata: Metadata = {
   title: "Bidang Kerja & Sub Bidang",
   description: `Struktur bidang kerja ${siteConfig.fullName} ${siteConfig.shortCampus}.`,
+  alternates: { canonical: "/bidang" },
+  openGraph: {
+    title: `Bidang Kerja & Sub Bidang | ${siteConfig.name} ${siteConfig.shortCampus}`,
+    description: `Struktur bidang kerja ${siteConfig.fullName} ${siteConfig.shortCampus}.`,
+    url: "/bidang",
+  },
 };
 
 export const dynamic = "force-dynamic";

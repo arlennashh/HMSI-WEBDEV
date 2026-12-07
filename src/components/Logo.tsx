@@ -1,4 +1,5 @@
 import React from "react";
+import { SmartImage } from "@/components/SmartImage";
 
 interface LogoProps {
   className?: string;
@@ -11,10 +12,13 @@ export function HmsiLogo({ className = "h-10 w-10", showText = false }: LogoProp
       <div
         className={`logo-surface relative shrink-0 overflow-hidden rounded-full bg-white/90 p-0.5 shadow-sm ring-1 ring-violet-200/80 ${className}`}
       >
-        <img
+        <SmartImage
           src="/images/logo-hmsi.png"
           alt="Logo Resmi Himpunan Mahasiswa Sistem Informasi USB YPKP Bandung"
-          className="h-full w-full object-contain"
+          fill
+          sizes="48px"
+          priority
+          className="object-contain p-0.5"
         />
       </div>
 

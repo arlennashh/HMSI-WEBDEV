@@ -9,6 +9,12 @@ import { HiddenPageNotice } from "@/components/HiddenPageNotice";
 export const metadata: Metadata = {
   title: "Galeri Dokumentasi",
   description: `Arsip dokumentasi foto kegiatan, seminar, workshop, dan kompetisi ${siteConfig.fullName}.`,
+  alternates: { canonical: "/galeri" },
+  openGraph: {
+    title: `Galeri Dokumentasi | ${siteConfig.name} ${siteConfig.shortCampus}`,
+    description: `Arsip dokumentasi foto kegiatan, seminar, workshop, dan kompetisi ${siteConfig.fullName}.`,
+    url: "/galeri",
+  },
 };
 
 export const dynamic = "force-dynamic";

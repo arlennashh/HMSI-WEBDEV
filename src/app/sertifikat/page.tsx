@@ -9,6 +9,12 @@ import { HiddenPageNotice } from "@/components/HiddenPageNotice";
 export const metadata: Metadata = {
   title: "Verifikasi Keaslian Sertifikat",
   description: `Cek keaslian sertifikat resmi kegiatan, seminar, workshop, dan kepengurusan ${siteConfig.fullName} ${siteConfig.shortCampus}.`,
+  alternates: { canonical: "/sertifikat" },
+  openGraph: {
+    title: `Verifikasi Keaslian Sertifikat | ${siteConfig.name} ${siteConfig.shortCampus}`,
+    description: `Cek keaslian sertifikat resmi kegiatan, seminar, workshop, dan kepengurusan ${siteConfig.fullName} ${siteConfig.shortCampus}.`,
+    url: "/sertifikat",
+  },
 };
 
 export const dynamic = "force-dynamic";

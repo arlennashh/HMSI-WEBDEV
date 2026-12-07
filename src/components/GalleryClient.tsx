@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { SmartImage } from "@/components/SmartImage";
 import { createPortal } from "react-dom";
 import { Calendar, MapPin, X, ChevronLeft, ChevronRight, Maximize2 } from "lucide-react";
 import { galleryItems as fallbackGallery, type GalleryCategory, type GalleryItem } from "@/data/gallery";
@@ -47,7 +48,7 @@ export function GalleryClient({ initialItems }: GalleryClientProps) {
   const filtered = useMemo(() => {
     if (category === "Semua") return galleryItems;
     return galleryItems.filter((item) => item.category === category);
-  }, [category]);
+  }, [category, galleryItems]);
 
   const activeItem = lightboxIdx !== null ? filtered[lightboxIdx] : null;
 
@@ -86,12 +87,12 @@ export function GalleryClient({ initialItems }: GalleryClientProps) {
             }`}
           >
             <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl bg-violet-100/40">
-              <img
+              <SmartImage
                 src={item.image}
                 alt={item.title}
-                loading="lazy"
-                decoding="async"
-                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                fill
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                className="object-cover transition-transform duration-300 group-hover:scale-105"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-violet-950/85 via-violet-950/20 to-transparent" />
 
@@ -156,10 +157,12 @@ export function GalleryClient({ initialItems }: GalleryClientProps) {
 
               <div className="flex-1 overflow-y-auto overscroll-contain">
                 <div className="relative aspect-[16/9] w-full bg-slate-900">
-                  <img
+                  <SmartImage
                     src={activeItem.image}
                     alt={activeItem.title}
-                    className="h-full w-full object-cover"
+                    fill
+                    sizes="(max-width: 1024px) 100vw, 900px"
+                    className="object-cover"
                   />
                   {filtered.length > 1 && (
                     <>

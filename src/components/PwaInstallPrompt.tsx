@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { usePwaNotifications } from "@/components/PwaNotificationProvider";
+import { SmartImage } from "@/components/SmartImage";
 
 const DISMISS_KEY = "hmsi_pwa_banner_dismissed_until";
 
@@ -61,12 +62,14 @@ export function PwaInstallPrompt() {
   return (
     <>
       {showFloatingBanner && (
-        <div className="fixed bottom-24 left-3 right-3 z-40 mx-auto max-w-md sm:bottom-6 sm:left-auto sm:right-6">
+        <div className="fixed bottom-[88px] left-3 right-3 z-40 mx-auto max-w-md md:bottom-6 md:left-auto md:right-6">
           <div className="liquid-glass-strong flex items-center gap-3 rounded-2xl p-3.5 shadow-xl">
-            <img
+            <SmartImage
               src="/images/logo-hmsi.png"
               alt="HMSI"
-              className="h-10 w-10 shrink-0 rounded-xl bg-white p-1 shadow-sm"
+              width={40}
+              height={40}
+              className="h-10 w-10 shrink-0 rounded-xl bg-white p-1 shadow-sm object-contain"
             />
             <div className="min-w-0 flex-1">
               <p className="text-xs font-bold text-slate-900">

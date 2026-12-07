@@ -1,13 +1,20 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource/plus-jakarta-sans/400.css";
-import "@fontsource/plus-jakarta-sans/500.css";
-import "@fontsource/plus-jakarta-sans/600.css";
-import "@fontsource/plus-jakarta-sans/700.css";
-import "@fontsource/plus-jakarta-sans/800.css";
-import "@fontsource/jetbrains-mono/400.css";
-import "@fontsource/jetbrains-mono/500.css";
-import "@fontsource/jetbrains-mono/600.css";
+import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-plus-jakarta",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-jetbrains-mono",
+  display: "swap",
+});
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { MacDialogProvider } from "@/components/MacDialogProvider";
 import { MacMenuBar } from "@/components/MacMenuBar";
@@ -23,6 +30,7 @@ import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
 import { ContentProtectionGuard } from "@/components/ContentProtectionGuard";
 import { siteConfig } from "@/data/site";
 import { DEFAULT_SITE_VISIBILITY, readDb } from "@/lib/db";
+import { getSiteUrl } from "@/lib/siteUrl";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -35,13 +43,7 @@ export const viewport: Viewport = {
   ],
 };
 
-const resolvedSiteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL
-    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-    : process.env.VERCEL_URL
-    ? `https://${process.env.VERCEL_URL}`
-    : process.env.RENDER_EXTERNAL_URL || "http://localhost:3000");
+const resolvedSiteUrl = getSiteUrl();
 
 export const metadata: Metadata = {
   metadataBase: new URL(resolvedSiteUrl),
@@ -50,6 +52,9 @@ export const metadata: Metadata = {
     template: `%s | ${siteConfig.name} ${siteConfig.shortCampus}`,
   },
   description: siteConfig.description,
+  alternates: {
+    canonical: "/",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
@@ -58,6 +63,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "id_ID",
+    url: resolvedSiteUrl,
     siteName: `${siteConfig.name} ${siteConfig.shortCampus}`,
     title: `${siteConfig.name} — ${siteConfig.fullName} ${siteConfig.shortCampus}`,
     description: siteConfig.description,
@@ -85,6 +91,18 @@ export const metadata: Metadata = {
   ],
 };
 
+const organizationJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: `${siteConfig.fullName} ${siteConfig.campus}`,
+  alternateName: `${siteConfig.name} ${siteConfig.shortCampus}`,
+  url: resolvedSiteUrl,
+  logo: `${resolvedSiteUrl}/images/logo-hmsi.png`,
+  description: siteConfig.description,
+  email: siteConfig.email,
+  sameAs: [siteConfig.socials.instagram, siteConfig.socials.tiktok, siteConfig.socials.youtube].filter(Boolean),
+};
+
 export default async function RootLayout({
   children,
 }: Readonly<{
@@ -101,8 +119,23 @@ export default async function RootLayout({
   }
 
   return (
-    <html lang="id">
-      <body className="min-h-screen flex flex-col text-slate-900 pb-24">
+    <html
+      lang="id"
+      className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem("hmsi_theme");var d=t==="dark"||(!t&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d){document.documentElement.classList.add("dark");document.documentElement.style.colorScheme="dark";document.documentElement.style.backgroundColor="#090612";}}catch(e){}})();`,
+          }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
+        />
+      </head>
+      <body className="min-h-screen flex flex-col text-slate-900 pb-28 md:pb-24">
         {/* Single-Layer Static Ambient Purple Backdrop */}
         <div className="ambient-backdrop" aria-hidden="true" />
 

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { SmartImage } from "@/components/SmartImage";
 import Link from "next/link";
 import { Search, Clock, ChevronRight } from "lucide-react";
 import { newsArticles as fallbackArticles, type NewsArticle, type NewsCategory } from "@/data/news";
@@ -34,7 +35,7 @@ export function NewsClient({ initialArticles }: NewsClientProps) {
         article.tags.some((t) => t.toLowerCase().includes(q));
       return matchCat && matchQuery;
     });
-  }, [category, query]);
+  }, [category, query, newsArticles]);
 
   return (
     <div>
@@ -74,13 +75,13 @@ export function NewsClient({ initialArticles }: NewsClientProps) {
               href={`/berita/${article.slug}`}
               className="group liquid-glass liquid-hover flex flex-col overflow-hidden rounded-3xl"
             >
-              <div className="aspect-[16/10] overflow-hidden bg-violet-100/40">
-                <img
+              <div className="relative aspect-[16/10] overflow-hidden bg-violet-100/40">
+                <SmartImage
                   src={article.image}
                   alt={article.title}
-                  loading="lazy"
-                  decoding="async"
-                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  fill
+                  sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                  className="object-cover transition-transform duration-300 group-hover:scale-105"
                 />
               </div>
 

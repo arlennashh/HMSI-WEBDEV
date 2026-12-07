@@ -9,6 +9,12 @@ import { HiddenPageNotice } from "@/components/HiddenPageNotice";
 export const metadata: Metadata = {
   title: "Kotak Aspirasi",
   description: `Portal aspirasi mahasiswa dan transparansi tindak lanjut ${siteConfig.fullName}.`,
+  alternates: { canonical: "/aspirasi" },
+  openGraph: {
+    title: `Kotak Aspirasi | ${siteConfig.name} ${siteConfig.shortCampus}`,
+    description: `Portal aspirasi mahasiswa dan transparansi tindak lanjut ${siteConfig.fullName}.`,
+    url: "/aspirasi",
+  },
 };
 
 export const dynamic = "force-dynamic";

@@ -9,6 +9,12 @@ import { HiddenPageNotice } from "@/components/HiddenPageNotice";
 export const metadata: Metadata = {
   title: "Berita & Artikel SI",
   description: `Berita kegiatan, prestasi mahasiswa, pengumuman, dan kajian teknologi ${siteConfig.fullName}.`,
+  alternates: { canonical: "/berita" },
+  openGraph: {
+    title: `Berita & Artikel SI | ${siteConfig.name} ${siteConfig.shortCampus}`,
+    description: `Berita kegiatan, prestasi mahasiswa, pengumuman, dan kajian teknologi ${siteConfig.fullName}.`,
+    url: "/berita",
+  },
 };
 
 export const dynamic = "force-dynamic";

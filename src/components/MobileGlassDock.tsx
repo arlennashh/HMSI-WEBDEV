@@ -36,10 +36,10 @@ export const MobileGlassDock = React.memo(function MobileGlassDock() {
   };
 
   return (
-    <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 px-3 pb-3 safe-bottom pointer-events-none">
+    <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 px-2.5 pb-2.5 safe-bottom pointer-events-none">
       <nav
         aria-label="Dock Navigasi Mobile"
-        className="pointer-events-auto mx-auto flex max-w-md items-center justify-around rounded-[26px] liquid-dock px-2 py-1.5"
+        className="pointer-events-auto mx-auto flex max-w-md items-center justify-between gap-1 rounded-[26px] liquid-dock px-1.5 py-1.5"
       >
         {visibleItems.map((item) => {
           const Icon = item.icon;
@@ -49,12 +49,12 @@ export const MobileGlassDock = React.memo(function MobileGlassDock() {
               key={item.href}
               href={item.href}
               prefetch={item.noPrefetch ? false : undefined}
-              className={`flex min-h-[44px] min-w-[54px] flex-col items-center justify-center rounded-2xl px-2.5 py-1.5 transition-colors ${
-                active ? "btn-purple-glass" : "text-slate-600"
+              className={`flex min-h-[44px] min-w-0 flex-1 flex-col items-center justify-center rounded-2xl px-1.5 py-1.5 transition-colors ${
+                active ? "btn-purple-glass" : "text-slate-600 hover:text-violet-800"
               }`}
             >
-              <Icon className="h-4 w-4" />
-              <span className="mt-0.5 text-[10px] font-semibold leading-none">
+              <Icon className="h-4 w-4 shrink-0" />
+              <span className="mt-0.5 max-w-full truncate text-[10px] font-semibold leading-none">
                 {item.label}
               </span>
             </Link>

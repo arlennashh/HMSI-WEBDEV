@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { SmartImage } from "@/components/SmartImage";
 import { createPortal } from "react-dom";
 import {
   Calendar,
@@ -62,7 +63,7 @@ export function ProgramsClient({ initialPrograms }: ProgramsClientProps) {
   const bidangOptions = useMemo(() => {
     const unique = Array.from(new Set(programs.map((p) => p.bidang)));
     return ["Semua", ...unique];
-  }, []);
+  }, [programs]);
 
   const filtered = useMemo(() => {
     return programs.filter((p) => {
@@ -76,7 +77,7 @@ export function ProgramsClient({ initialPrograms }: ProgramsClientProps) {
         p.category.toLowerCase().includes(q);
       return matchStatus && matchBidang && matchQuery;
     });
-  }, [statusFilter, bidangFilter, query]);
+  }, [statusFilter, bidangFilter, query, programs]);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -185,12 +186,12 @@ export function ProgramsClient({ initialPrograms }: ProgramsClientProps) {
                 className="group liquid-glass liquid-hover flex flex-col overflow-hidden rounded-3xl"
               >
                 <div className="relative aspect-[16/10] overflow-hidden bg-violet-100/40">
-                  <img
+                  <SmartImage
                     src={program.image}
                     alt={program.title}
-                    loading="lazy"
-                    decoding="async"
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    fill
+                    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                    className="object-cover transition-transform duration-300 group-hover:scale-105"
                   />
                   <span
                     className={`absolute left-3.5 top-3.5 rounded-full border border-white/30 px-3 py-1 font-mono text-[11px] font-semibold ${
@@ -295,10 +296,12 @@ export function ProgramsClient({ initialPrograms }: ProgramsClientProps) {
               <div className="flex-1 overflow-y-auto overscroll-contain">
                 <div className="p-3 pb-0">
                   <div className="relative aspect-[16/8] w-full overflow-hidden rounded-2xl bg-violet-100/40">
-                    <img
+                    <SmartImage
                       src={selectedProgram.image}
                       alt={selectedProgram.title}
-                      className="h-full w-full object-cover"
+                      fill
+                      sizes="(max-width: 1024px) 100vw, 768px"
+                      className="object-cover"
                     />
                   </div>
                 </div>

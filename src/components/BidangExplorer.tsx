@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { SmartImage } from "@/components/SmartImage";
 import {
   CheckCircle2,
   Target,
@@ -30,12 +31,13 @@ function PersonAvatar({
 }) {
   const cls = size === "sm" ? "h-9 w-9 rounded-xl text-[11px]" : "h-11 w-11 rounded-2xl text-xs";
   if (avatarUrl) {
+    const dim = size === "sm" ? 36 : 44;
     return (
-      <img
+      <SmartImage
         src={avatarUrl}
         alt={name}
-        loading="lazy"
-        decoding="async"
+        width={dim}
+        height={dim}
         className={`${cls} shrink-0 object-cover ring-2 ring-white/80 shadow-xs`}
       />
     );

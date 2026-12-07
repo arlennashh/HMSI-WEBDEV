@@ -8,6 +8,7 @@ export const metadata: Metadata = {
   title: "Login Pengurus",
   description:
     "Login ke Portal Pengurus dan Absensi HMSI Universitas Sangga Buana YPKP Bandung.",
+  robots: { index: false, follow: false },
 };
 
 export const dynamic = "force-dynamic";

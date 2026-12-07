@@ -11,8 +11,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@fontsource/jetbrains-mono": "^5.2.5",
-    "@fontsource/plus-jakarta-sans": "^5.2.5",
     "jsqr": "^1.4.0",
     "lucide-react": "^0.511.0",
     "next": "^15.3.2",
@@ -29,6 +27,8 @@
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@types/web-push": "^3.6.4",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.29",
     "tailwindcss": "^4.1.7",
     "typescript": "^5.8.3"
   }

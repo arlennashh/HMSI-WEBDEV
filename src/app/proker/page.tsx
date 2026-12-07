@@ -10,6 +10,12 @@ import { HiddenPageNotice } from "@/components/HiddenPageNotice";
 export const metadata: Metadata = {
   title: "Program Kerja & Event",
   description: `Daftar program kerja, kalender agenda, kompetisi, workshop, dan seminar ${siteConfig.fullName}.`,
+  alternates: { canonical: "/proker" },
+  openGraph: {
+    title: `Program Kerja & Event | ${siteConfig.name} ${siteConfig.shortCampus}`,
+    description: `Daftar program kerja, kalender agenda, kompetisi, workshop, dan seminar ${siteConfig.fullName}.`,
+    url: "/proker",
+  },
 };
 
 export const dynamic = "force-dynamic";
