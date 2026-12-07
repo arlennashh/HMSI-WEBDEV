@@ -29,6 +29,7 @@ import { PwaNotificationProvider } from "@/components/PwaNotificationProvider";
 import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
 import { ContentProtectionGuard } from "@/components/ContentProtectionGuard";
 import { GsapScrollAnimator } from "@/components/GsapScrollAnimator";
+import { SmoothScrollProvider } from "@/components/SmoothScrollProvider";
 import { siteConfig } from "@/data/site";
 import { DEFAULT_SITE_VISIBILITY, readDb } from "@/lib/db";
 import { getSiteUrl } from "@/lib/siteUrl";
@@ -154,6 +155,7 @@ export default async function RootLayout({
                 <MacSpotlight />
                 <PwaInstallPrompt />
                 <ContentProtectionGuard />
+                <SmoothScrollProvider />
                 <GsapScrollAnimator />
               </PwaNotificationProvider>
             </MacDialogProvider>
