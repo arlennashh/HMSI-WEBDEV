@@ -11,8 +11,7 @@ export function GsapScrollAnimator() {
   const pathname = usePathname();
 
   useEffect(() => {
-    // Keep interactive dashboard & auth pages instantaneous without scroll animation delays
-    if (pathname.startsWith("/portal") || pathname.startsWith("/login")) {
+    if (pathname.startsWith("/login")) {
       return;
     }
 

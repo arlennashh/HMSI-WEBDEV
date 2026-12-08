@@ -19,11 +19,6 @@ export function SmoothScrollProvider() {
   });
 
   useEffect(() => {
-    // Keep portal internal scroll containers & modals strictly native
-    if (pathname.startsWith("/portal")) {
-      return;
-    }
-
     if (
       typeof window === "undefined" ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -37,11 +32,17 @@ export function SmoothScrollProvider() {
     }
 
     const lenis = new Lenis({
-      duration: 1.08,
+      duration: 1.05,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
       touchMultiplier: 1.4,
       syncTouch: false,
+      prevent: (node) =>
+        Boolean(
+          node.closest?.(
+            '[data-lenis-prevent], [role="dialog"], .overflow-y-auto, .overflow-auto'
+          )
+        ),
     });
 
     // Keep GSAP ScrollTrigger perfectly synced with Lenis virtual scroll
@@ -62,10 +63,6 @@ export function SmoothScrollProvider() {
       lenis.destroy();
     };
   }, [pathname]);
-
-  if (pathname.startsWith("/portal")) {
-    return null;
-  }
 
   return (
     <MotionConfig reducedMotion="user">

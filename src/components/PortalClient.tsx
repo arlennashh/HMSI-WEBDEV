@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
+import { AnimatePresence, motion } from "motion/react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -1423,19 +1424,34 @@ export function PortalClient({
             />
           </div>
 
-          {toast && (
-            <div
-              className={`mt-4 rounded-2xl px-4 py-3 text-xs font-semibold ${
-                toast.type === "ok"
-                  ? "border border-emerald-200 bg-emerald-50/95 text-emerald-800"
-                  : "border border-rose-200 bg-rose-50/95 text-rose-700"
-              }`}
-            >
-              {toast.text}
-            </div>
-          )}
+          <AnimatePresence>
+            {toast && (
+              <motion.div
+                key={toast.text}
+                initial={{ opacity: 0, y: -8, scale: 0.985 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -6, scale: 0.985 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                className={`mt-4 rounded-2xl px-4 py-3 text-xs font-semibold ${
+                  toast.type === "ok"
+                    ? "border border-emerald-200 bg-emerald-50/95 text-emerald-800"
+                    : "border border-rose-200 bg-rose-50/95 text-rose-700"
+                }`}
+              >
+                {toast.text}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={tab}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+          >
         {/* TAB 1: ABSENSI, SCANNER BARCODE & ROTATING 30s QR */}
         {tab === "absensi" && (
           <div key="tab-absensi" className="tab-panel-enter p-5 sm:p-8 space-y-8">
@@ -2934,6 +2950,8 @@ export function PortalClient({
             )}
           </div>
         )}
+          </motion.div>
+        </AnimatePresence>
       </div>
 
       {/* Role Legend Strip */}
