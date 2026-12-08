@@ -158,20 +158,20 @@ export function Navbar() {
   };
 
   return (
-    <header className="pointer-events-none sticky top-0 z-50 navbar-header-wrap px-3 sm:px-8 lg:px-10">
+    <header className="pointer-events-none sticky top-0 z-50 navbar-header-wrap px-3 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
-        <div className="pointer-events-auto liquid-glass-nav flex min-h-[58px] sm:min-h-[64px] items-center justify-between gap-2 sm:gap-3 2xl:gap-4 rounded-2xl sm:rounded-3xl px-3 py-2 sm:px-5 lg:px-6 overflow-x-clip">
+        <div className="pointer-events-auto liquid-glass-nav flex min-h-[58px] sm:min-h-[64px] items-center justify-between gap-1.5 sm:gap-2.5 2xl:gap-4 rounded-2xl sm:rounded-3xl px-3 py-2 sm:px-4 2xl:px-6">
           <Link
             href="/"
             className="min-w-0 flex-1 xl:flex-none xl:shrink-0 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-600"
           >
-            <HmsiLogo className="h-8 w-8 sm:h-10 sm:w-10" showText />
+            <HmsiLogo className="h-8 w-8 sm:h-9 sm:w-9 2xl:h-10 2xl:w-10" showText compactOnDesktop />
           </Link>
 
           {/* Desktop Sliding Liquid Glass Nav (Zero hover state re-renders -> 1st-click instant) */}
           <nav
             ref={navTrackRef}
-            className="relative hidden xl:flex items-center gap-0.5 2xl:gap-1 rounded-full macos-segmented p-1"
+            className="relative hidden xl:flex min-w-0 max-w-full overflow-x-auto no-scrollbar items-center gap-0.5 2xl:gap-1 rounded-full macos-segmented p-1"
             aria-label="Navigasi Utama"
           >
             <span
@@ -193,10 +193,10 @@ export function Navbar() {
                   ref={(el) => {
                     itemRefs.current[idx] = el;
                   }}
-                  className={`relative z-10 whitespace-nowrap rounded-full px-2.5 2xl:px-3.5 py-1.5 text-[12px] 2xl:text-[13px] font-semibold transition-colors duration-150 ${
+                  className={`relative z-10 shrink-0 whitespace-nowrap rounded-full px-2 xl:px-2.5 2xl:px-3.5 py-1.5 text-[11.5px] xl:text-[12px] 2xl:text-[13px] font-semibold transition-colors duration-150 ${
                     active
                       ? "text-violet-900 dark-lens-active"
-                      : "text-slate-600 hover:bg-white/55 hover:text-violet-900"
+                      : "text-slate-700 hover:bg-white/60 hover:text-violet-900"
                   }`}
                 >
                   {item.label}
@@ -206,7 +206,7 @@ export function Navbar() {
           </nav>
 
           {/* Desktop Right Actions */}
-          <div className="hidden xl:flex items-center gap-2 shrink-0">
+          <div className="hidden xl:flex items-center gap-1.5 2xl:gap-2 shrink-0">
             {user && <NotificationBell />}
 
             <button
@@ -214,7 +214,7 @@ export function Navbar() {
               onClick={(e) => toggleDark(e)}
               aria-label="Ubah Tema Terang/Gelap"
               title={dark ? "Beralih ke Mode Terang" : "Beralih ke Mode Gelap"}
-              className="liquid-glass-subtle flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-700 hover:text-violet-700 transition-colors"
+              className="liquid-glass-subtle flex h-8 w-8 2xl:h-9 2xl:w-9 shrink-0 items-center justify-center rounded-full text-slate-700 hover:text-violet-700 transition-colors"
             >
               {dark ? (
                 <Sun className="h-4 w-4 text-amber-400" />
@@ -226,7 +226,7 @@ export function Navbar() {
             {!visibility.hideAspirasi && (
               <Link
                 href="/aspirasi"
-                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 2xl:px-3.5 py-2 text-xs font-semibold transition-colors ${
+                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 2xl:px-3.5 py-1.5 2xl:py-2 text-[11.5px] 2xl:text-xs font-semibold transition-colors ${
                   isActive("/aspirasi")
                     ? "liquid-lens text-violet-900 dark-lens-active"
                     : "liquid-glass-subtle text-violet-900 hover:bg-white/80"
@@ -243,7 +243,7 @@ export function Navbar() {
                   href="/portal"
                   prefetch={false}
                   title={`Portal Pengurus (${user.role})`}
-                  className="btn-purple-glass inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-semibold"
+                  className="btn-purple-glass inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 2xl:px-3.5 py-1.5 2xl:py-2 text-[11.5px] 2xl:text-xs font-semibold"
                 >
                   {user.avatarUrl ? (
                     <SmartImage
@@ -265,7 +265,7 @@ export function Navbar() {
                   type="button"
                   onClick={handleLogout}
                   disabled={loggingOut}
-                  className="liquid-glass-subtle inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 2xl:px-3.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 hover:border-rose-200 transition-colors disabled:opacity-60"
+                  className="liquid-glass-subtle inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 2xl:px-3.5 py-1.5 2xl:py-2 text-[11.5px] 2xl:text-xs font-semibold text-rose-600 hover:bg-rose-50 hover:border-rose-200 transition-colors disabled:opacity-60"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   Logout
@@ -275,7 +275,7 @@ export function Navbar() {
               <Link
                 href="/login"
                 prefetch={false}
-                className="btn-purple-glass inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold"
+                className="btn-purple-glass inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 2xl:px-4 py-1.5 2xl:py-2 text-[11.5px] 2xl:text-xs font-semibold"
               >
                 <KeyRound className="h-3.5 w-3.5" />
                 Login
