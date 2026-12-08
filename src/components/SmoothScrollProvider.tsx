@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import Lenis from "lenis";
 import gsap from "gsap";
@@ -11,6 +11,7 @@ let stRegistered = false;
 
 export function SmoothScrollProvider() {
   const pathname = usePathname();
+  const lenisRef = useRef<Lenis | null>(null);
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, {
     stiffness: 180,
@@ -18,6 +19,7 @@ export function SmoothScrollProvider() {
     restDelta: 0.001,
   });
 
+  // Create one persistent Lenis instance synced with GSAP ticker & ScrollTrigger
   useEffect(() => {
     if (
       typeof window === "undefined" ||
@@ -45,7 +47,7 @@ export function SmoothScrollProvider() {
         ),
     });
 
-    // Keep GSAP ScrollTrigger perfectly synced with Lenis virtual scroll
+    lenisRef.current = lenis;
     lenis.on("scroll", ScrollTrigger.update);
 
     const onTick = (time: number) => {
@@ -55,13 +57,21 @@ export function SmoothScrollProvider() {
     gsap.ticker.add(onTick);
     gsap.ticker.lagSmoothing(0);
 
-    // Ensure fresh top position on route change
-    lenis.scrollTo(0, { immediate: true });
-
     return () => {
+      lenisRef.current = null;
       gsap.ticker.remove(onTick);
       lenis.destroy();
     };
+  }, []);
+
+  // Reset scroll position cleanly on route change without tearing down Lenis
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    window.scrollTo(0, 0);
+    lenisRef.current?.scrollTo(0, { immediate: true, force: true });
+    if (stRegistered) {
+      ScrollTrigger.update();
+    }
   }, [pathname]);
 
   return (
