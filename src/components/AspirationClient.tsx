@@ -19,6 +19,9 @@ import {
   type PublicAspiration,
 } from "@/data/aspirations";
 import { useMacDialog } from "@/components/MacDialogProvider";
+import { CopyButton } from "@/components/CopyButton";
+
+const MY_TICKETS_KEY = "hmsi_my_aspiration_tickets";
 
 const categories: AspirationCategory[] = [
   "Akademik",
@@ -33,7 +36,7 @@ interface AspirationClientProps {
 }
 
 export function AspirationClient({ initialAspirations }: AspirationClientProps) {
-  const { confirmAction, notify } = useMacDialog();
+  const { notify } = useMacDialog();
   const [aspirations, setAspirations] = useState<PublicAspiration[]>(
     initialAspirations ?? initialPublicAspirations
   );
@@ -50,6 +53,7 @@ export function AspirationClient({ initialAspirations }: AspirationClientProps) 
   const [receipt, setReceipt] = useState<{ ticketCode: string; title: string } | null>(
     null
   );
+  const [myTickets, setMyTickets] = useState<string[]>([]);
 
   // Ticket Status Tracker State
   const [ticketInput, setTicketInput] = useState("");
@@ -57,10 +61,21 @@ export function AspirationClient({ initialAspirations }: AspirationClientProps) 
   const [trackedResult, setTrackedResult] = useState<PublicAspiration | null>(null);
   const [trackError, setTrackError] = useState<string | null>(null);
 
-  const handleTrackTicket = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const code = ticketInput.trim().toUpperCase();
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(MY_TICKETS_KEY) || "[]");
+      if (Array.isArray(saved)) {
+        setMyTickets(saved.filter((x): x is string => typeof x === "string").slice(0, 5));
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const lookupTicket = async (rawCode: string) => {
+    const code = rawCode.trim().toUpperCase();
     if (!code) return;
+    setTicketInput(code);
     setTracking(true);
     setTrackError(null);
     setTrackedResult(null);
@@ -78,6 +93,11 @@ export function AspirationClient({ initialAspirations }: AspirationClientProps) 
     } finally {
       setTracking(false);
     }
+  };
+
+  const handleTrackTicket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await lookupTicket(ticketInput);
   };
 
   useEffect(() => {
@@ -101,16 +121,6 @@ export function AspirationClient({ initialAspirations }: AspirationClientProps) 
       setError("Mohon lengkapi judul dan detail aspirasi terlebih dahulu.");
       return;
     }
-
-    const ok = await confirmAction({
-      title: "Kirim Aspirasi ke HMSI?",
-      message: anonymous
-        ? "Aspirasi kamu akan dikirim secara anonim tanpa menampilkan identitas."
-        : `Aspirasi akan dikirim atas nama ${name || "Mahasiswa SI"}.`,
-      confirmLabel: "Kirim Aspirasi",
-      tone: "purple",
-    });
-    if (!ok) return;
 
     setSubmitting(true);
     try {
@@ -138,6 +148,18 @@ export function AspirationClient({ initialAspirations }: AspirationClientProps) 
       }
 
       setReceipt({ ticketCode: newRecord.ticketCode, title: newRecord.title });
+      setMyTickets((prev) => {
+        const next = [
+          newRecord.ticketCode,
+          ...prev.filter((c) => c !== newRecord.ticketCode),
+        ].slice(0, 5);
+        try {
+          window.localStorage.setItem(MY_TICKETS_KEY, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
       notify({
         title: "Aspirasi Terkirim",
         message: `Kode tiket ${newRecord.ticketCode} berhasil dicatat.`,
@@ -167,23 +189,29 @@ export function AspirationClient({ initialAspirations }: AspirationClientProps) 
                 Kirim Aspirasi Mahasiswa
               </h2>
               <p className="text-xs text-slate-500">
-                Dikelola secara rahasia & objektif oleh Pengurus HMSI USB YPKP Bandung
+                Dikelola secara rahasia &amp; objektif oleh Pengurus HMSI USB YPKP Bandung
               </p>
             </div>
           </div>
 
           {receipt && (
-            <div className="mt-6 rounded-2xl border border-emerald-200/80 bg-emerald-50/90 p-4 text-emerald-900">
+            <div
+              data-allow-copy="true"
+              className="mt-6 rounded-2xl border border-emerald-200/80 bg-emerald-50/95 p-4 text-emerald-900"
+            >
               <div className="flex items-start gap-2.5">
                 <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-                <div>
+                <div className="min-w-0 flex-1">
                   <p className="text-sm font-bold">Aspirasi berhasil dikirim!</p>
-                  <p className="mt-1 text-xs leading-relaxed text-emerald-800">
-                    Kode tiket kamu:{" "}
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-emerald-800">
+                    <span>Kode tiket kamu:</span>
                     <span className="rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 font-mono font-bold text-emerald-900">
                       {receipt.ticketCode}
                     </span>
-                    . Terima kasih telah berkontribusi membangun Sistem Informasi yang lebih baik.
+                    <CopyButton value={receipt.ticketCode} label="Salin Kode" />
+                  </div>
+                  <p className="mt-1.5 text-xs leading-relaxed text-emerald-800">
+                    Simpan atau salin kode tiket di atas untuk memantau tanggapan pengurus HMSI.
                   </p>
                 </div>
               </div>
@@ -344,13 +372,13 @@ export function AspirationClient({ initialAspirations }: AspirationClientProps) 
       {/* Right: Ticket Tracker + Public Transparency Board */}
       <div className="lg:col-span-6 space-y-5">
         {/* Lacak Status Tiket Aspirasi */}
-        <div className="liquid-glass-strong rounded-3xl p-5">
+        <div className="liquid-glass-strong rounded-3xl p-5" data-allow-copy="true">
           <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-violet-700">
             <Ticket className="h-4 w-4" />
             Lacak Status Tiket Aspirasi
           </div>
           <p className="mt-1 text-xs text-slate-600">
-            Masukkan kode tiket (mis. <code className="font-mono font-semibold text-violet-700">ASP-2026-101</code>) untuk memantau progres dan tanggapan pengurus, termasuk untuk aspirasi privat.
+            Masukkan kode tiket (mis. <code className="font-mono font-semibold text-violet-700">ASP-2026-012</code>) untuk memantau progres dan tanggapan pengurus, termasuk untuk aspirasi privat.
           </p>
           <form onSubmit={handleTrackTicket} className="mt-3 flex gap-2">
             <div className="relative flex-1">
@@ -360,17 +388,33 @@ export function AspirationClient({ initialAspirations }: AspirationClientProps) 
                 value={ticketInput}
                 onChange={(e) => setTicketInput(e.target.value)}
                 placeholder="Masukkan kode tiket ASP-2026-xxx..."
-                className="macos-input w-full rounded-full py-2 pl-9 pr-4 font-mono text-xs uppercase text-slate-900 placeholder:normal-case placeholder:text-slate-400"
+                className="macos-input w-full rounded-full py-2.5 pl-9 pr-4 font-mono text-xs uppercase text-slate-900 placeholder:normal-case placeholder:text-slate-400"
               />
             </div>
             <button
               type="submit"
               disabled={tracking}
-              className="btn-purple-glass inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold disabled:opacity-60"
+              className="btn-purple-glass inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold disabled:opacity-60"
             >
               {tracking ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Lacak"}
             </button>
           </form>
+
+          {myTickets.length > 0 && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-medium text-slate-500">Tiket saya:</span>
+              {myTickets.map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => lookupTicket(code)}
+                  className="rounded-full border border-violet-200/80 bg-white/80 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-violet-800 hover:bg-violet-50 transition-colors"
+                >
+                  {code}
+                </button>
+              ))}
+            </div>
+          )}
 
           {trackError && (
             <p className="mt-3 rounded-xl border border-rose-200 bg-rose-50/90 px-3.5 py-2 text-xs font-medium text-rose-700">
@@ -385,6 +429,7 @@ export function AspirationClient({ initialAspirations }: AspirationClientProps) 
                   <span className="font-mono text-xs font-bold text-violet-800">
                     {trackedResult.ticketCode}
                   </span>
+                  <CopyButton value={trackedResult.ticketCode} label="Salin" />
                   <span
                     className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
                       trackedResult.status === "Selesai"
@@ -406,9 +451,9 @@ export function AspirationClient({ initialAspirations }: AspirationClientProps) 
                   type="button"
                   onClick={() => setTrackedResult(null)}
                   aria-label="Tutup hasil lacak"
-                  className="rounded-full p-1 text-slate-500 hover:bg-white"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-white"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="h-4 w-4" />
                 </button>
               </div>
               <p className="text-sm font-bold text-slate-900">{trackedResult.title}</p>
@@ -442,7 +487,7 @@ export function AspirationClient({ initialAspirations }: AspirationClientProps) 
               className="liquid-glass liquid-hover rounded-3xl p-5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2" data-allow-copy="true">
                   <span className="font-mono text-xs font-bold text-violet-700">
                     {item.ticketCode}
                   </span>

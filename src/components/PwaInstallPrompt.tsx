@@ -27,6 +27,7 @@ export function PwaInstallPrompt() {
 
   const [dismissed, setDismissed] = useState(true);
   const [mounted, setMounted] = useState(false);
+  const [readyToShow, setReadyToShow] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -38,6 +39,18 @@ export function PwaInstallPrompt() {
     } catch {
       setDismissed(false);
     }
+
+    const timer = window.setTimeout(() => setReadyToShow(true), 6000);
+    const onScroll = () => {
+      if (window.scrollY > 200) {
+        setReadyToShow(true);
+      }
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("scroll", onScroll);
+    };
   }, []);
 
   const handleDismiss = () => {
@@ -55,6 +68,7 @@ export function PwaInstallPrompt() {
 
   const showFloatingBanner =
     mounted &&
+    readyToShow &&
     !isStandalone &&
     !dismissed &&
     (canInstallNative || platform === "ios");
@@ -92,7 +106,7 @@ export function PwaInstallPrompt() {
                     if (outcome === "accepted") handleDismiss();
                   }
                 }}
-                className="btn-purple-glass inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold"
+                className="btn-purple-glass inline-flex min-h-[36px] items-center gap-1 rounded-full px-3.5 py-2 text-[11px] font-semibold"
               >
                 <Download className="h-3 w-3" />
                 Pasang
@@ -101,9 +115,9 @@ export function PwaInstallPrompt() {
                 type="button"
                 onClick={handleDismiss}
                 aria-label="Tutup banner pasang aplikasi"
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-white/70 text-slate-500 hover:bg-white hover:text-slate-900"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-white/75 text-slate-600 hover:bg-white hover:text-slate-900"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
           </div>

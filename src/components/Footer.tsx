@@ -94,7 +94,7 @@ export function Footer() {
               <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-900">
                 Sekretariat
               </h3>
-              <ul className="mt-4 space-y-3 text-sm text-slate-600">
+              <ul className="mt-4 space-y-3 text-sm text-slate-600" data-allow-copy="true">
                 <li className="flex items-start gap-2.5">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" />
                   <span>{siteConfig.address}</span>

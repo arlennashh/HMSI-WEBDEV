@@ -13,10 +13,39 @@ function isEditableElement(target: EventTarget | null): boolean {
   );
 }
 
+function isInsideCopyException(node: Node | EventTarget | null): boolean {
+  if (!node) return false;
+  const el =
+    node instanceof Element
+      ? node
+      : node instanceof Node
+      ? node.parentElement
+      : null;
+  if (!el) return false;
+  return Boolean(el.closest("[data-allow-copy], .allow-copy"));
+}
+
+function isSelectionCopyAllowed(target: EventTarget | null): boolean {
+  if (isEditableElement(target) || isInsideCopyException(target)) {
+    return true;
+  }
+  if (typeof window !== "undefined") {
+    const sel = window.getSelection?.();
+    if (sel && !sel.isCollapsed && sel.anchorNode && sel.focusNode) {
+      return (
+        isInsideCopyException(sel.anchorNode) &&
+        isInsideCopyException(sel.focusNode)
+      );
+    }
+  }
+  return false;
+}
+
 /**
  * Client-side content & inspect deterrent:
  * - Unlocked automatically for logged-in Superadmin so developers/maintainers can inspect & debug freely.
- * - Active for all other visitors and roles (public, calon_pengurus, user, admin).
+ * - Allows copying specific whitelisted items (`data-allow-copy` / `.allow-copy`) such as ticket codes,
+ *   official contact info, reference IDs, and certificate numbers.
  */
 export function ContentProtectionGuard() {
   const { notify } = useMacDialog();
@@ -64,13 +93,13 @@ export function ContentProtectionGuard() {
     };
 
     const onContextMenu = (e: MouseEvent) => {
-      if (isEditableElement(e.target)) return;
+      if (isSelectionCopyAllowed(e.target)) return;
       e.preventDefault();
       warnOnce("Klik kanan dinonaktifkan untuk melindungi konten resmi HMSI.");
     };
 
     const onCopyOrCut = (e: ClipboardEvent) => {
-      if (isEditableElement(e.target)) return;
+      if (isSelectionCopyAllowed(e.target)) return;
       e.preventDefault();
       warnOnce("Menyalin konten langsung dari halaman ini dinonaktifkan.");
     };
@@ -115,7 +144,7 @@ export function ContentProtectionGuard() {
       if (
         mod &&
         (key === "c" || key === "x" || key === "a") &&
-        !isEditableElement(e.target)
+        !isSelectionCopyAllowed(e.target)
       ) {
         e.preventDefault();
         if (key === "c" || key === "x") {

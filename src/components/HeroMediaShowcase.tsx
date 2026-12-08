@@ -124,20 +124,20 @@ export function HeroMediaShowcase({
       )}
 
       {media.showOverlay && (
-        <div className="pointer-events-none absolute bottom-3.5 left-3.5 right-3.5 z-10 flex items-end justify-between gap-3">
-          <div className="pointer-events-auto rounded-2xl border border-white/30 bg-violet-950/75 px-4 py-2.5 text-white shadow-lg backdrop-blur-sm">
+        <div className="pointer-events-none absolute bottom-3 left-3 right-3 sm:bottom-3.5 sm:left-3.5 sm:right-3.5 z-10 flex flex-wrap items-end justify-between gap-2.5">
+          <div className="pointer-events-auto min-w-0 max-w-full rounded-2xl border border-white/30 bg-violet-950/80 px-3.5 py-2 sm:px-4 sm:py-2.5 text-white shadow-lg backdrop-blur-sm">
             {overlayEyebrow && (
-              <p className="font-mono text-[10px] uppercase tracking-wider text-violet-200">
+              <p className="truncate font-mono text-[10px] uppercase tracking-wider text-violet-200">
                 {overlayEyebrow}
               </p>
             )}
             {overlayTitle && (
-              <p className="mt-0.5 text-sm font-semibold">{overlayTitle}</p>
+              <p className="mt-0.5 truncate text-xs sm:text-sm font-semibold">{overlayTitle}</p>
             )}
           </div>
           {showCta &&
             (previewMode ? (
-              <span className="pointer-events-auto hidden sm:inline-flex shrink-0 items-center gap-1 rounded-full border border-white/70 bg-white/92 px-3.5 py-2 text-xs font-semibold text-violet-900">
+              <span className="pointer-events-auto btn-purple-glass inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-semibold shadow-lg">
                 {media.ctaLabel}
                 <ChevronRight className="h-3.5 w-3.5" />
               </span>
@@ -146,7 +146,7 @@ export function HeroMediaShowcase({
                 href={media.ctaHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="pointer-events-auto hidden sm:inline-flex shrink-0 items-center gap-1 rounded-full border border-white/70 bg-white/92 px-3.5 py-2 text-xs font-semibold text-violet-900 transition-colors hover:bg-white"
+                className="pointer-events-auto btn-purple-glass inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-semibold shadow-lg"
               >
                 {media.ctaLabel}
                 <ChevronRight className="h-3.5 w-3.5" />
@@ -154,7 +154,7 @@ export function HeroMediaShowcase({
             ) : (
               <Link
                 href={media.ctaHref}
-                className="pointer-events-auto hidden sm:inline-flex shrink-0 items-center gap-1 rounded-full border border-white/70 bg-white/92 px-3.5 py-2 text-xs font-semibold text-violet-900 transition-colors hover:bg-white"
+                className="pointer-events-auto btn-purple-glass inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-semibold shadow-lg"
               >
                 {media.ctaLabel}
                 <ChevronRight className="h-3.5 w-3.5" />

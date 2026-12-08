@@ -20,7 +20,12 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default async function ProkerPage() {
+export default async function ProkerPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ program?: string; bidang?: string }>;
+}) {
+  const params = await searchParams;
   const db = await readDb();
   if (db.siteVisibility?.hideProker) {
     return (
@@ -41,7 +46,11 @@ export default async function ProkerPage() {
       />
 
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 space-y-12">
-        <ProgramsClient initialPrograms={db.programs} />
+        <ProgramsClient
+          initialPrograms={db.programs}
+          initialProgramId={params.program}
+          initialBidang={params.bidang}
+        />
         <AgendaCalendar agendas={db.agendas ?? []} />
       </section>
     </div>

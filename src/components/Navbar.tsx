@@ -254,7 +254,7 @@ export function Navbar() {
   const firstName = user?.nama ? user.nama.trim().split(/\s+/)[0] : "Akun";
 
   return (
-    <header className="pointer-events-none sticky top-0 z-50 navbar-header-wrap px-3 sm:px-6 lg:px-8">
+    <header className="pointer-events-none sticky top-0 z-50 navbar-header-wrap px-3 pt-2.5 sm:px-6 sm:pt-3.5 lg:px-8">
       <div className="mx-auto max-w-7xl">
         <div className="pointer-events-auto liquid-glass-nav flex lg:grid lg:grid-cols-[1fr_auto_1fr] min-h-[58px] sm:min-h-[64px] items-center justify-between gap-2 sm:gap-3 rounded-2xl sm:rounded-3xl px-3 py-2 sm:px-5">
           {/* Left: Brand Logo */}
@@ -380,8 +380,18 @@ export function Navbar() {
             </nav>
           </div>
 
-          {/* Right: Compact Desktop Actions (Theme + Notif + Account Dropdown / Login) */}
+          {/* Right: Compact Desktop Actions (Search + Notif + Theme + Account Dropdown / Login) */}
           <div className="hidden lg:flex items-center justify-self-end gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event("hmsi-open-spotlight"))}
+              aria-label="Pencarian Cepat (Ctrl+K)"
+              title="Pencarian Cepat (Ctrl+K)"
+              className="liquid-glass-subtle flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-700 hover:text-violet-700 transition-colors"
+            >
+              <Search className="h-4 w-4" />
+            </button>
+
             {user && <NotificationBell />}
 
             <button

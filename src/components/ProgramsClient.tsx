@@ -25,14 +25,34 @@ const statusOptions: readonly { value: "Semua" | ProgramStatus; label: string }[
 
 interface ProgramsClientProps {
   initialPrograms?: Program[];
+  initialProgramId?: string;
+  initialBidang?: string;
 }
 
-export function ProgramsClient({ initialPrograms }: ProgramsClientProps) {
+export function ProgramsClient({
+  initialPrograms,
+  initialProgramId,
+  initialBidang,
+}: ProgramsClientProps) {
   const programs = initialPrograms ?? fallbackPrograms;
   const [statusFilter, setStatusFilter] = useState<"Semua" | ProgramStatus>("Semua");
-  const [bidangFilter, setBidangFilter] = useState<string>("Semua");
+  const [bidangFilter, setBidangFilter] = useState<string>(() => {
+    if (
+      initialBidang &&
+      programs.some((p) => p.bidang.toLowerCase() === initialBidang.toLowerCase())
+    ) {
+      const matched = programs.find(
+        (p) => p.bidang.toLowerCase() === initialBidang.toLowerCase()
+      );
+      return matched ? matched.bidang : "Semua";
+    }
+    return "Semua";
+  });
   const [query, setQuery] = useState("");
-  const [selectedProgram, setSelectedProgram] = useState<Program | null>(null);
+  const [selectedProgram, setSelectedProgram] = useState<Program | null>(() => {
+    if (!initialProgramId) return null;
+    return programs.find((p) => p.id === initialProgramId) ?? null;
+  });
   const [registeredIds, setRegisteredIds] = useState<string[]>([]);
   const [regName, setRegName] = useState("");
   const [regNim, setRegNim] = useState("");
@@ -45,6 +65,12 @@ export function ProgramsClient({ initialPrograms }: ProgramsClientProps) {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (!initialProgramId) return;
+    const target = programs.find((p) => p.id === initialProgramId);
+    if (target) setSelectedProgram(target);
+  }, [initialProgramId, programs]);
 
   useEffect(() => {
     if (!selectedProgram) return;
@@ -285,9 +311,9 @@ export function ProgramsClient({ initialPrograms }: ProgramsClientProps) {
                       type="button"
                       onClick={() => setSelectedProgram(null)}
                       aria-label="Tutup modal"
-                      className="flex h-7 w-7 items-center justify-center rounded-full bg-white/80 text-slate-600 hover:bg-violet-700 hover:text-white transition-colors"
+                      className="flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-slate-700 hover:bg-violet-700 hover:text-white transition-colors"
                     >
-                      <X className="h-3.5 w-3.5" />
+                      <X className="h-4 w-4" />
                     </button>
                   }
                 />

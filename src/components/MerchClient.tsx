@@ -205,9 +205,9 @@ export function MerchClient({ initialItems }: { initialItems: MerchItem[] }) {
                       type="button"
                       onClick={() => setSelected(null)}
                       aria-label="Tutup modal pesanan"
-                      className="flex h-7 w-7 items-center justify-center rounded-full bg-white/80 text-slate-600 hover:bg-violet-700 hover:text-white transition-colors"
+                      className="flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-slate-700 hover:bg-violet-700 hover:text-white transition-colors"
                     >
-                      <X className="h-3.5 w-3.5" />
+                      <X className="h-4 w-4" />
                     </button>
                   }
                 />

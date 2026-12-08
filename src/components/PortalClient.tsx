@@ -1286,7 +1286,7 @@ export function PortalClient({
   const roleMeta = ROLE_LABELS[currentUser.role];
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div data-allow-copy="true" className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="liquid-glass-strong overflow-hidden rounded-3xl">
         <MacWindowHeader
           title={`HMSI Portal — ${currentUser.nama} (${roleMeta.label})`}

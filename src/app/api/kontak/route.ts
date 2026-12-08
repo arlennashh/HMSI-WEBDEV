@@ -1,10 +1,34 @@
 import { NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
+import { readDb, writeDb, type ContactMessageRecord } from "@/lib/db";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function cleanText(val: unknown): string {
   if (typeof val !== "string") return "";
   return val.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim();
+}
+
+export async function GET() {
+  const user = await getCurrentUser();
+  if (
+    !user ||
+    (user.role !== "superadmin" &&
+      user.role !== "admin" &&
+      user.bidang !== "HUMAS" &&
+      user.bidang !== "BPH")
+  ) {
+    return NextResponse.json(
+      { error: "Akses inbox kontak dibatasi untuk BPH, HUMAS, & Admin." },
+      { status: 403 }
+    );
+  }
+
+  const db = await readDb();
+  return NextResponse.json({
+    ok: true,
+    messages: db.contactMessages ?? [],
+  });
 }
 
 export async function POST(request: Request) {
@@ -61,17 +85,54 @@ export async function POST(request: Request) {
       );
     }
 
+    const referenceId = `MSG-${Math.floor(1000 + Math.random() * 9000)}`;
+    const resolvedType: ContactMessageRecord["type"] =
+      type === "partnership" ? "Media Partner / Sponsorship" : "Pesan Umum";
+    const resolvedOrg = cleanOrg || "-";
+    const resolvedSubject = cleanSubject || "Pesan dari Website HMSI";
+    const nowIso = new Date().toISOString();
+
+    const record: ContactMessageRecord = {
+      id: `contact-${Date.now()}`,
+      referenceId,
+      type: resolvedType,
+      name: cleanName,
+      email: cleanEmail,
+      organization: resolvedOrg,
+      subject: resolvedSubject,
+      message: cleanMessage,
+      createdAt: nowIso,
+    };
+
+    const db = await readDb();
+    const existing = Array.isArray(db.contactMessages) ? db.contactMessages : [];
+    db.contactMessages = [record, ...existing].slice(0, 200);
+
+    // Notify BPH & HUMAS in-app so no external inquiry goes unnoticed
+    const existingNotifs = Array.isArray(db.notifications) ? db.notifications : [];
+    db.notifications = [
+      {
+        id: `notif-contact-${Date.now()}`,
+        title: `Pesan Baru (${referenceId}): ${resolvedSubject}`,
+        body: `Dari ${cleanName}${resolvedOrg !== "-" ? ` (${resolvedOrg})` : ""} — ${cleanEmail}`,
+        category: "Sistem" as const,
+        url: "/portal",
+        createdBy: "Sistem Kontak Website",
+        createdAt: nowIso,
+        targetType: "bidang" as const,
+        targetBidang: ["HUMAS", "BPH"],
+        targetLabel: "Bidang HUMAS & BPH",
+      },
+      ...existingNotifs,
+    ].slice(0, 80);
+
+    await writeDb(db);
+
     return NextResponse.json(
       {
         ok: true,
-        referenceId: `MSG-${Math.floor(1000 + Math.random() * 9000)}`,
-        received: {
-          type: type === "partnership" ? "Media Partner / Sponsorship" : "Pesan Umum",
-          name: cleanName,
-          email: cleanEmail,
-          organization: cleanOrg || "-",
-          subject: cleanSubject || "Pesan dari Website HMSI",
-        },
+        referenceId,
+        received: record,
       },
       { status: 201 }
     );
@@ -81,4 +142,30 @@ export async function POST(request: Request) {
       { status: 500 }
     );
   }
+}
+
+export async function DELETE(request: Request) {
+  const user = await getCurrentUser();
+  if (
+    !user ||
+    (user.role !== "superadmin" &&
+      user.role !== "admin" &&
+      user.bidang !== "HUMAS")
+  ) {
+    return NextResponse.json(
+      { error: "Tidak memiliki akses untuk menghapus pesan kontak." },
+      { status: 403 }
+    );
+  }
+
+  const { searchParams } = new URL(request.url);
+  const id = String(searchParams.get("id") || "").trim();
+  if (!id) {
+    return NextResponse.json({ error: "ID pesan wajib diisi." }, { status: 400 });
+  }
+
+  const db = await readDb();
+  db.contactMessages = (db.contactMessages ?? []).filter((m) => m.id !== id);
+  await writeDb(db);
+  return NextResponse.json({ ok: true });
 }

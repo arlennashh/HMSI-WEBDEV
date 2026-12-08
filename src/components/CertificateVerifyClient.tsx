@@ -1,35 +1,24 @@
 "use client";
 
 import React, { useState } from "react";
-import dynamic from "next/dynamic";
 import {
   Award,
   CheckCircle2,
   Loader2,
-  QrCode,
   Search,
   ShieldAlert,
   ShieldCheck,
+  X,
 } from "lucide-react";
 import type { CertificateRecord } from "@/data/extras";
 import { MacWindowHeader } from "@/components/MacWindowHeader";
+import { CopyButton } from "@/components/CopyButton";
 
-const QrScannerBox = dynamic(
-  () => import("@/components/QrScannerBox").then((m) => m.QrScannerBox),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="rounded-2xl liquid-glass-subtle p-6 text-center text-xs text-slate-500">
-        Memuat scanner kamera...
-      </div>
-    ),
-  }
-);
+const SAMPLE_CERT_CODE = "HMSI/CERT/2026/001";
 
 export function CertificateVerifyClient({ totalIssued }: { totalIssued: number }) {
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
-  const [showScan, setShowScan] = useState(false);
   const [result, setResult] = useState<CertificateRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,7 +29,6 @@ export function CertificateVerifyClient({ totalIssued }: { totalIssued: number }
     setLoading(true);
     setError(null);
     setResult(null);
-    setShowScan(false);
     try {
       const res = await fetch(
         `/api/sertifikat?code=${encodeURIComponent(cleaned)}`,
@@ -73,46 +61,27 @@ export function CertificateVerifyClient({ totalIssued }: { totalIssued: number }
         />
 
         <div className="p-6 sm:p-8 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-purple-800 text-white shadow-md">
-                <Award className="h-5 w-5" />
-              </div>
-              <div>
-                <h2 className="text-base font-bold text-slate-900">
-                  Cek Nomor Sertifikat Resmi
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Masukkan nomor sertifikat (mis.{" "}
-                  <code className="font-mono font-semibold text-violet-700">
-                    HMSI/CERT/2026/001
-                  </code>
-                  ) atau scan QR pada lembar sertifikat.
-                </p>
-              </div>
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-purple-800 text-white shadow-md">
+              <Award className="h-5 w-5" />
             </div>
-
-            <button
-              type="button"
-              onClick={() => setShowScan((prev) => !prev)}
-              className="liquid-glass-subtle inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold text-violet-800"
-            >
-              <QrCode className="h-3.5 w-3.5" />
-              {showScan ? "Tutup Kamera" : "Scan QR"}
-            </button>
+            <div data-allow-copy="true">
+              <h2 className="text-base font-bold text-slate-900">
+                Cek Nomor Sertifikat Resmi
+              </h2>
+              <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                Masukkan nomor sertifikat resmi yang tertera pada lembar sertifikat HMSI (contoh:{" "}
+                <button
+                  type="button"
+                  onClick={() => verifyCode(SAMPLE_CERT_CODE)}
+                  className="font-mono font-semibold text-violet-700 underline decoration-violet-400/70 underline-offset-2 hover:text-violet-900"
+                >
+                  {SAMPLE_CERT_CODE}
+                </button>
+                ) untuk memvalidasi keasliannya.
+              </p>
+            </div>
           </div>
-
-          {showScan && (
-            <QrScannerBox
-              title="Scan QR Sertifikat HMSI"
-              helperText="Arahkan kamera ke QR Code verifikasi pada sertifikat kegiatan HMSI."
-              onScan={(payload) => {
-                // Support either raw cert number or URL ?code=...
-                const match = payload.match(/code=([^&]+)/i);
-                verifyCode(match ? decodeURIComponent(match[1]) : payload);
-              }}
-            />
-          )}
 
           <form
             onSubmit={(e) => {
@@ -128,14 +97,29 @@ export function CertificateVerifyClient({ totalIssued }: { totalIssued: number }
                 required
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
-                placeholder="Contoh: HMSI/CERT/2026/001"
-                className="macos-input w-full rounded-full py-3 pl-10 pr-4 font-mono text-sm uppercase text-slate-900 placeholder:normal-case placeholder:text-slate-400"
+                aria-label="Nomor Sertifikat Resmi"
+                placeholder={`Contoh: ${SAMPLE_CERT_CODE}`}
+                className="macos-input w-full rounded-full py-3 pl-10 pr-10 font-mono text-sm uppercase text-slate-900 placeholder:normal-case placeholder:text-slate-400"
               />
+              {code && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCode("");
+                    setResult(null);
+                    setError(null);
+                  }}
+                  aria-label="Bersihkan input"
+                  className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 hover:bg-slate-200/60 hover:text-slate-700"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
             <button
               type="submit"
               disabled={loading}
-              className="btn-purple-glass inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold disabled:opacity-60"
+              className="btn-purple-glass inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold disabled:opacity-60"
             >
               {loading ? (
                 <>
@@ -152,7 +136,7 @@ export function CertificateVerifyClient({ totalIssued }: { totalIssued: number }
           </form>
 
           {error && (
-            <div className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50/90 p-4 text-xs text-rose-800">
+            <div className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50/95 p-4 text-xs text-rose-800">
               <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
               <div>
                 <p className="font-bold">Sertifikat Tidak Ditemukan</p>
@@ -162,7 +146,10 @@ export function CertificateVerifyClient({ totalIssued }: { totalIssued: number }
           )}
 
           {result && (
-            <div className="rounded-3xl liquid-glass-tinted p-6 space-y-4">
+            <div
+              data-allow-copy="true"
+              className="rounded-3xl liquid-glass-tinted p-6 space-y-4"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-violet-200/45 pb-4">
                 <div className="flex items-center gap-2.5">
                   <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-sm">
@@ -172,9 +159,12 @@ export function CertificateVerifyClient({ totalIssued }: { totalIssued: number }
                     <p className="text-sm font-extrabold text-slate-900">
                       Sertifikat Terverifikasi Resmi
                     </p>
-                    <p className="font-mono text-xs font-bold text-violet-700">
-                      {result.certNumber}
-                    </p>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                      <p className="font-mono text-xs font-bold text-violet-700">
+                        {result.certNumber}
+                      </p>
+                      <CopyButton value={result.certNumber} label="Salin Nomor" />
+                    </div>
                   </div>
                 </div>
                 <span
@@ -204,7 +194,7 @@ export function CertificateVerifyClient({ totalIssued }: { totalIssued: number }
                 </div>
                 <div className="rounded-2xl bg-white/75 p-3.5 border border-white">
                   <p className="font-mono text-[10px] uppercase text-slate-500">
-                    Peran & Penyelenggara
+                    Peran &amp; Penyelenggara
                   </p>
                   <p className="mt-1 text-sm font-bold text-violet-800">
                     {result.role}
@@ -220,8 +210,8 @@ export function CertificateVerifyClient({ totalIssued }: { totalIssued: number }
                   <p className="mt-1 text-sm font-bold text-slate-900">
                     {result.eventName}
                   </p>
-                  <p className="mt-1 font-mono text-[11px] text-slate-500">
-                    Diterbitkan pada {result.issuedDate}
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Tanggal Terbit: {result.issuedDate}
                   </p>
                 </div>
               </div>

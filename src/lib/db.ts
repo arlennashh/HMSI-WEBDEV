@@ -143,6 +143,18 @@ export interface MediaLibraryItem {
   createdAt: string;
 }
 
+export interface ContactMessageRecord {
+  id: string;
+  referenceId: string;
+  type: "Pesan Umum" | "Media Partner / Sponsorship";
+  name: string;
+  email: string;
+  organization: string;
+  subject: string;
+  message: string;
+  createdAt: string;
+}
+
 export interface DatabaseSchema {
   schemaVersion: number;
   pengurus: PengurusRecord[];
@@ -165,6 +177,7 @@ export interface DatabaseSchema {
   pushSubscriptions: PushSubscriptionRecord[];
   vapidKeys?: VapidKeyPair;
   mediaLibrary?: MediaLibraryItem[];
+  contactMessages?: ContactMessageRecord[];
 }
 
 // Version 8: Tambah heroMedia (foto/video beranda), notifications, pushSubscriptions & vapidKeys untuk PWA Push
@@ -584,6 +597,10 @@ function normalizeDb(parsed: Partial<DatabaseSchema>): {
     ? parsed.mediaLibrary
     : [];
 
+  const contactMessages = Array.isArray(parsed.contactMessages)
+    ? parsed.contactMessages
+    : [];
+
   return {
     db: {
       schemaVersion: CURRENT_SCHEMA_VERSION,
@@ -607,6 +624,7 @@ function normalizeDb(parsed: Partial<DatabaseSchema>): {
       pushSubscriptions,
       vapidKeys,
       mediaLibrary,
+      contactMessages,
     },
     needsPersist,
   };

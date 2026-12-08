@@ -44,9 +44,13 @@ body {
   user-select: none;
 }
 
-html.superadmin-unlocked body {
-  -webkit-user-select: text;
-  user-select: text;
+html.superadmin-unlocked body,
+[data-allow-copy],
+[data-allow-copy] *,
+.allow-copy,
+.allow-copy * {
+  -webkit-user-select: text !important;
+  user-select: text !important;
 }
 
 input,

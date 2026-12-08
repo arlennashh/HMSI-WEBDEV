@@ -147,9 +147,9 @@ export function GalleryClient({ initialItems }: GalleryClientProps) {
                       type="button"
                       onClick={() => setLightboxIdx(null)}
                       aria-label="Tutup lightbox"
-                      className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-white hover:bg-violet-600 transition-colors"
+                      className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white hover:bg-violet-600 transition-colors"
                     >
-                      <X className="h-3.5 w-3.5" />
+                      <X className="h-4 w-4" />
                     </button>
                   }
                 />

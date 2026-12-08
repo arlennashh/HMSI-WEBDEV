@@ -17,12 +17,10 @@ const jetbrainsMono = JetBrains_Mono({
 });
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { MacDialogProvider } from "@/components/MacDialogProvider";
-import { MacMenuBar } from "@/components/MacMenuBar";
 import { MacSpotlight } from "@/components/MacSpotlight";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { MobileGlassDock } from "@/components/MobileGlassDock";
-import { DesktopMacDock } from "@/components/DesktopMacDock";
 import { TopNavProgress } from "@/components/TopNavProgress";
 import { VisibilityProvider } from "@/components/VisibilityProvider";
 import { PwaNotificationProvider } from "@/components/PwaNotificationProvider";
@@ -137,7 +135,7 @@ export default async function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
         />
       </head>
-      <body className="min-h-screen flex flex-col text-slate-900 pb-28 md:pb-24">
+      <body className="min-h-screen flex flex-col text-slate-900 pb-28 md:pb-10">
         {/* Single-Layer Static Ambient Purple Backdrop */}
         <div className="ambient-backdrop" aria-hidden="true" />
 
@@ -146,12 +144,10 @@ export default async function RootLayout({
             <MacDialogProvider>
               <PwaNotificationProvider>
                 <TopNavProgress />
-                <MacMenuBar />
                 <Navbar />
                 <main className="flex-1">{children}</main>
                 <Footer />
                 <MobileGlassDock />
-                <DesktopMacDock />
                 <MacSpotlight />
                 <PwaInstallPrompt />
                 <ContentProtectionGuard />

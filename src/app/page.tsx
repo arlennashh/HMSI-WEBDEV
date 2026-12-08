@@ -354,8 +354,9 @@ export default async function HomePage() {
 
           <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
             {featuredPrograms.map((program) => (
-              <article
+              <Link
                 key={program.id}
+                href={`/proker?program=${encodeURIComponent(program.id)}`}
                 className="group liquid-glass liquid-hover flex flex-col overflow-hidden rounded-3xl"
               >
                 <div className="relative aspect-[16/10] overflow-hidden bg-violet-100/40">
@@ -385,7 +386,7 @@ export default async function HomePage() {
                     <span className="text-slate-300">•</span>
                     <span className="text-slate-500">{program.category}</span>
                   </div>
-                  <h3 className="mt-2.5 text-lg font-bold leading-snug text-slate-900">
+                  <h3 className="mt-2.5 text-lg font-bold leading-snug text-slate-900 group-hover:text-violet-800 transition-colors">
                     {program.title}
                   </h3>
                   <p className="mt-2.5 flex-1 text-sm leading-relaxed text-slate-600">
@@ -402,8 +403,15 @@ export default async function HomePage() {
                       <span>{program.location}</span>
                     </div>
                   </div>
+
+                  <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-violet-700">
+                    {program.registrationOpen
+                      ? "Lihat Detail & Daftar"
+                      : "Lihat Detail Proker"}
+                    <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                  </span>
                 </div>
-              </article>
+              </Link>
             ))}
           </div>
         </section>
