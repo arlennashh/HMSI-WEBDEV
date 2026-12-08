@@ -70,6 +70,7 @@ export async function POST(request: Request) {
     const endTime = String(body?.endTime || "12:00").trim();
     const location = String(body?.location || "Student Center Lt. 3 USB YPKP Bandung").trim();
     const sendNotification = body?.sendNotification !== false;
+    const requireSignature = Boolean(body?.requireSignature);
     const customToken = String(body?.tokenCode || "")
       .trim()
       .toUpperCase()
@@ -100,6 +101,7 @@ export async function POST(request: Request) {
       tokenCode,
       secretKey: crypto.randomBytes(16).toString("hex"),
       isOpen: true,
+      requireSignature,
       createdBy: user.id,
       createdByName: user.nama,
       createdAt: new Date().toISOString(),

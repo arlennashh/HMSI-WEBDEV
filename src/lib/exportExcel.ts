@@ -47,19 +47,37 @@ function formatDateTimeId(iso: string): string {
   }
 }
 
+import { isUserEligibleForSession } from "@/lib/permissions";
+
+function downloadBufferAsXlsx(buffer: ArrayBuffer, filename: string) {
+  const blob = new Blob([buffer], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
 export async function exportSessionAttendanceXlsx(params: {
   session: AttendanceSession;
   entries: AttendanceEntry[];
   pengurusList: SafePengurus[];
+  includeSignature?: boolean;
 }) {
-  const XLSX = await import("xlsx");
+  const ExcelJSImport = await import("exceljs");
+  const ExcelJS = ExcelJSImport.default ?? ExcelJSImport;
   const { session, entries, pengurusList } = params;
+  const includeSignature =
+    params.includeSignature ?? Boolean(session.requireSignature);
 
   const eligiblePengurus = pengurusList
     .filter(
-      (p) =>
-        p.statusAktif === "Aktif" &&
-        (session.bidang === "SEMUA" || p.bidang === session.bidang)
+      (p) => p.statusAktif === "Aktif" && isUserEligibleForSession(session, p)
     )
     .sort((a, b) => {
       const bDiff = BIDANG_ORDER.indexOf(a.bidang) - BIDANG_ORDER.indexOf(b.bidang);
@@ -74,7 +92,6 @@ export async function exportSessionAttendanceXlsx(params: {
     }
   }
 
-  // Also include any extra entry whose userId might no longer be in active list
   const extraEntries = entries.filter(
     (e) =>
       e.sessionId === session.id &&
@@ -82,42 +99,94 @@ export async function exportSessionAttendanceXlsx(params: {
   );
 
   const exportedAt = formatDateTimeId(new Date().toISOString());
+  const scopeLabel =
+    session.bidang === "SEMUA"
+      ? "Seluruh Pengurus & Calon Pengurus HMSI"
+      : session.bidang === "PENGURUS"
+      ? "Khusus Pengurus HMSI"
+      : session.bidang === "CALON"
+      ? "Calon Pengurus (Maba)"
+      : `Bidang ${session.bidang}`;
+
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "Portal Resmi HMSI USB YPKP Bandung";
+  wb.created = new Date();
 
   // --- SHEET 1: DAFTAR KEHADIRAN LENGKAP ---
-  const sheet1Rows: (string | number)[][] = [
+  const ws1 = wb.addWorksheet("Daftar Kehadiran");
+
+  const metaRows: (string | number)[][] = [
     ["REKAP ABSENSI KEGIATAN — HMSI UNIVERSITAS SANGGA BUANA YPKP BANDUNG"],
     ["Periode Kepengurusan 2026–2027"],
     [],
     ["Nama Kegiatan / Agenda", session.title, "", "Tanggal", session.date],
     ["Jenis Kegiatan", session.type, "", "Waktu", session.timeRange],
+    ["Lingkup Peserta", scopeLabel, "", "Batas Terlambat", `${session.lateAfter} WIB`],
     [
-      "Lingkup Bidang",
-      session.bidang === "SEMUA"
-        ? "Seluruh Pengurus & Calon Pengurus HMSI"
-        : session.bidang === "CALON"
-        ? "Calon Pengurus (Maba)"
-        : `Bidang ${session.bidang}`,
+      "Lokasi",
+      session.location,
       "",
-      "Batas Terlambat",
-      `${session.lateAfter} WIB`,
+      "Status Sesi",
+      session.isOpen ? "Masih Dibuka" : "Sudah Ditutup",
     ],
-    ["Lokasi", session.location, "", "Status Sesi", session.isOpen ? "Masih Dibuka" : "Sudah Ditutup"],
-    ["Diekspor Pada", exportedAt, "", "Total Target Pengurus", eligiblePengurus.length],
-    [],
     [
-      "No",
-      "NPM",
-      "NPP",
-      "Nama Lengkap",
-      "Bidang",
-      "Jabatan",
-      "Status Kehadiran",
-      "Terlambat (Menit)",
-      "Metode Presensi",
-      "Waktu Presensi",
-      "Keterangan",
+      "Diekspor Pada",
+      exportedAt,
+      "",
+      "Mode Tanda Tangan",
+      includeSignature ? "Dengan Tanda Tangan Digital" : "Tanpa Kolom Tanda Tangan",
     ],
+    [],
   ];
+
+  for (const r of metaRows) {
+    ws1.addRow(r);
+  }
+
+  ws1.getRow(1).font = { bold: true, size: 13, color: { argb: "FF4C1D95" } };
+  ws1.getRow(2).font = { italic: true, size: 10, color: { argb: "FF64748B" } };
+  for (let rIdx = 4; rIdx <= 8; rIdx++) {
+    ws1.getRow(rIdx).getCell(1).font = { bold: true };
+    ws1.getRow(rIdx).getCell(4).font = { bold: true };
+  }
+
+  const headers = [
+    "No",
+    "NPM",
+    "NPP",
+    "Nama Lengkap",
+    "Bidang",
+    "Jabatan",
+    "Status Kehadiran",
+    "Terlambat (Menit)",
+    "Metode Presensi",
+    "Waktu Presensi",
+    "Keterangan",
+    ...(includeSignature ? ["Tanda Tangan"] : []),
+  ];
+
+  const headerRow = ws1.addRow(headers);
+  headerRow.height = 24;
+  headerRow.eachCell((cell) => {
+    cell.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 10 };
+    cell.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FF5B21B6" },
+    };
+    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+    cell.border = {
+      top: { style: "thin", color: { argb: "FFCBD5E1" } },
+      left: { style: "thin", color: { argb: "FFCBD5E1" } },
+      bottom: { style: "thin", color: { argb: "FFCBD5E1" } },
+      right: { style: "thin", color: { argb: "FFCBD5E1" } },
+    };
+  });
+
+  const colWidths = [6, 15, 16, 32, 13, 34, 22, 16, 18, 22, 34, ...(includeSignature ? [24] : [])];
+  colWidths.forEach((w, idx) => {
+    ws1.getColumn(idx + 1).width = w;
+  });
 
   const statusCounts: Record<AttendanceStatus | "Belum Absen", number> = {
     Hadir: 0,
@@ -129,27 +198,78 @@ export async function exportSessionAttendanceXlsx(params: {
     "Belum Absen": 0,
   };
 
+  const appendAttendeeRow = (
+    values: (string | number)[],
+    signatureDataUrl?: string
+  ) => {
+    const rowValues = includeSignature
+      ? [...values, signatureDataUrl ? "" : "-"]
+      : values;
+    const excelRow = ws1.addRow(rowValues);
+    excelRow.height = includeSignature ? 46 : 20;
+
+    excelRow.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+      cell.alignment = {
+        vertical: "middle",
+        horizontal:
+          colNumber === 1 || colNumber === 5 || colNumber === 7 || colNumber === 8 || colNumber === 12
+            ? "center"
+            : "left",
+        wrapText: colNumber === 6 || colNumber === 11,
+      };
+      cell.border = {
+        top: { style: "thin", color: { argb: "FFE2E8F0" } },
+        left: { style: "thin", color: { argb: "FFE2E8F0" } },
+        bottom: { style: "thin", color: { argb: "FFE2E8F0" } },
+        right: { style: "thin", color: { argb: "FFE2E8F0" } },
+      };
+    });
+
+    if (
+      includeSignature &&
+      signatureDataUrl &&
+      signatureDataUrl.startsWith("data:image/png;base64,")
+    ) {
+      try {
+        const imageId = wb.addImage({
+          base64: signatureDataUrl,
+          extension: "png",
+        });
+        ws1.addImage(imageId, {
+          tl: { col: 11.08, row: excelRow.number - 1 + 0.08 },
+          ext: { width: 136, height: 48 },
+          editAs: "oneCell",
+        });
+      } catch {
+        excelRow.getCell(12).value = "TTD Tercatat";
+      }
+    }
+  };
+
   let rowNum = 1;
   for (const person of eligiblePengurus) {
     const ent = entryByUserId.get(person.id);
     if (ent) {
       statusCounts[ent.status] += 1;
-      sheet1Rows.push([
-        rowNum++,
-        ent.npm || person.npm,
-        ent.npp || person.npp,
-        ent.nama || person.nama,
-        ent.bidang || person.bidang,
-        ent.jabatan || person.jabatan,
-        ent.status,
-        ent.lateMinutes || 0,
-        ent.method,
-        formatDateTimeId(ent.checkedInAt),
-        ent.note || "-",
-      ]);
+      appendAttendeeRow(
+        [
+          rowNum++,
+          ent.npm || person.npm,
+          ent.npp || person.npp,
+          ent.nama || person.nama,
+          ent.bidang || person.bidang,
+          ent.jabatan || person.jabatan,
+          ent.status,
+          ent.lateMinutes || 0,
+          ent.method,
+          formatDateTimeId(ent.checkedInAt),
+          ent.note || "-",
+        ],
+        ent.signatureDataUrl
+      );
     } else {
       statusCounts["Belum Absen"] += 1;
-      sheet1Rows.push([
+      appendAttendeeRow([
         rowNum++,
         person.npm,
         person.npp,
@@ -167,59 +287,57 @@ export async function exportSessionAttendanceXlsx(params: {
 
   for (const ent of extraEntries) {
     statusCounts[ent.status] += 1;
-    sheet1Rows.push([
-      rowNum++,
-      ent.npm,
-      ent.npp,
-      ent.nama,
-      ent.bidang,
-      ent.jabatan,
-      ent.status,
-      ent.lateMinutes || 0,
-      ent.method,
-      formatDateTimeId(ent.checkedInAt),
-      ent.note || "-",
-    ]);
+    appendAttendeeRow(
+      [
+        rowNum++,
+        ent.npm,
+        ent.npp,
+        ent.nama,
+        ent.bidang,
+        ent.jabatan,
+        ent.status,
+        ent.lateMinutes || 0,
+        ent.method,
+        formatDateTimeId(ent.checkedInAt),
+        ent.note || "-",
+      ],
+      ent.signatureDataUrl
+    );
   }
 
-  const ws1 = XLSX.utils.aoa_to_sheet(sheet1Rows);
-  ws1["!cols"] = [
-    { wch: 5 },  // No
-    { wch: 14 }, // NPM
-    { wch: 15 }, // NPP
-    { wch: 32 }, // Nama
-    { wch: 12 }, // Bidang
-    { wch: 34 }, // Jabatan
-    { wch: 24 }, // Status
-    { wch: 16 }, // Terlambat
-    { wch: 16 }, // Metode
-    { wch: 22 }, // Waktu
-    { wch: 36 }, // Keterangan
-  ];
-
   // --- SHEET 2: RINGKASAN STATUS & PER BIDANG ---
+  const ws2 = wb.addWorksheet("Ringkasan");
   const totalTarget = Math.max(1, eligiblePengurus.length + extraEntries.length);
-  const sheet2Rows: (string | number)[][] = [
-    ["RINGKASAN KEHADIRAN KEGIATAN"],
-    ["Kegiatan", session.title],
-    ["Tanggal", `${session.date} (${session.timeRange})`],
-    [],
-    ["Status Kehadiran", "Jumlah", "Persentase"],
-  ];
+
+  ws2.addRow(["RINGKASAN KEHADIRAN KEGIATAN"]);
+  ws2.addRow(["Kegiatan", session.title]);
+  ws2.addRow(["Tanggal", `${session.date} (${session.timeRange})`]);
+  ws2.addRow([]);
+
+  const s2Head1 = ws2.addRow(["Status Kehadiran", "Jumlah", "Persentase"]);
+  s2Head1.font = { bold: true, color: { argb: "FFFFFFFF" } };
+  s2Head1.eachCell((c) => {
+    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF5B21B6" } };
+  });
 
   for (const st of STATUS_LIST) {
     const count = statusCounts[st];
-    sheet2Rows.push([st, count, `${Math.round((count / totalTarget) * 100)}%`]);
+    ws2.addRow([st, count, `${Math.round((count / totalTarget) * 100)}%`]);
   }
-  sheet2Rows.push([
+  ws2.addRow([
     "Belum Absen (Dianggap Tidak Hadir)",
     statusCounts["Belum Absen"],
     `${Math.round((statusCounts["Belum Absen"] / totalTarget) * 100)}%`,
   ]);
-  sheet2Rows.push(["TOTAL PENGURUS", eligiblePengurus.length + extraEntries.length, "100%"]);
+  const totalRow = ws2.addRow([
+    "TOTAL PESERTA TARGET",
+    eligiblePengurus.length + extraEntries.length,
+    "100%",
+  ]);
+  totalRow.font = { bold: true };
 
-  sheet2Rows.push([]);
-  sheet2Rows.push([
+  ws2.addRow([]);
+  const s2Head2 = ws2.addRow([
     "Bidang",
     "Total Pengurus",
     "Hadir",
@@ -229,9 +347,17 @@ export async function exportSessionAttendanceXlsx(params: {
     "Alpa / Tidak Hadir",
     "% Kehadiran",
   ]);
+  s2Head2.font = { bold: true, color: { argb: "FFFFFFFF" } };
+  s2Head2.eachCell((c) => {
+    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF5B21B6" } };
+  });
 
-  const bidangSet =
-    session.bidang === "SEMUA" ? BIDANG_ORDER : [session.bidang];
+  const bidangSet: BidangCode[] =
+    session.bidang === "SEMUA"
+      ? BIDANG_ORDER
+      : session.bidang === "PENGURUS"
+      ? BIDANG_ORDER.filter((b) => b !== "CALON")
+      : [session.bidang];
 
   for (const b of bidangSet) {
     const members = eligiblePengurus.filter((p) => p.bidang === b);
@@ -260,7 +386,7 @@ export async function exportSessionAttendanceXlsx(params: {
     }
 
     const bPct = Math.round(((bHadir + bTelat + bDisp) / members.length) * 100);
-    sheet2Rows.push([
+    ws2.addRow([
       b,
       members.length,
       bHadir,
@@ -272,25 +398,17 @@ export async function exportSessionAttendanceXlsx(params: {
     ]);
   }
 
-  const ws2 = XLSX.utils.aoa_to_sheet(sheet2Rows);
-  ws2["!cols"] = [
-    { wch: 34 },
-    { wch: 15 },
-    { wch: 12 },
-    { wch: 12 },
-    { wch: 12 },
-    { wch: 12 },
-    { wch: 18 },
-    { wch: 14 },
-  ];
-
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws1, "Daftar Kehadiran");
-  XLSX.utils.book_append_sheet(wb, ws2, "Ringkasan");
+  [34, 15, 12, 12, 12, 12, 18, 14].forEach((w, idx) => {
+    ws2.getColumn(idx + 1).width = w;
+  });
+  ws2.getRow(1).font = { bold: true, size: 12, color: { argb: "FF4C1D95" } };
 
   const slug = slugifyFilename(session.title) || session.tokenCode.toLowerCase();
-  const filename = `Absensi-HMSI-${session.date}-${slug}.xlsx`;
-  XLSX.writeFile(wb, filename);
+  const suffix = includeSignature ? "Dengan-TTD" : "Tanpa-TTD";
+  const filename = `Absensi-HMSI-${session.date}-${slug}-${suffix}.xlsx`;
+
+  const buffer = await wb.xlsx.writeBuffer();
+  downloadBufferAsXlsx(buffer as ArrayBuffer, filename);
 }
 
 export interface PeriodRecapRow {

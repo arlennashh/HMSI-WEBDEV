@@ -62,6 +62,10 @@ export async function PATCH(
     }
   }
 
+  if (typeof body.requireSignature === "boolean") {
+    session.requireSignature = body.requireSignature;
+  }
+
   if (body.regenerateToken) {
     session.tokenCode = `HMSI-${Math.random()
       .toString(36)

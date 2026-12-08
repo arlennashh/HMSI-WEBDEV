@@ -35,6 +35,8 @@ import {
   EyeOff,
   BellRing,
   Activity,
+  PenTool,
+  ChevronDown,
 } from "lucide-react";
 import type {
   AttendanceEntry,
@@ -68,6 +70,8 @@ import { MacWindowHeader } from "@/components/MacWindowHeader";
 import { LinearBarcodeVisual } from "@/components/LinearBarcodeVisual";
 import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
 import { useMacDialog } from "@/components/MacDialogProvider";
+import { SignaturePadModal } from "@/components/SignaturePadModal";
+import { SmartImage } from "@/components/SmartImage";
 import {
   exportPeriodRecapXlsx,
   exportSessionAttendanceXlsx,
@@ -383,6 +387,15 @@ export function PortalClient({
   const [newSesEnd, setNewSesEnd] = useState("12:00");
   const [newSesLoc, setNewSesLoc] = useState("Student Center Lt. 3 USB YPKP Bandung");
   const [newSesSendNotif, setNewSesSendNotif] = useState(true);
+  const [newSesRequireSignature, setNewSesRequireSignature] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [pendingSignatureCheckIn, setPendingSignatureCheckIn] = useState<{
+    sessionId: string;
+    sessionTitle: string;
+    signatureGrant: string;
+    status: AttendanceStatus;
+    note: string;
+  } | null>(null);
 
   useEffect(() => {
     setNewSesDate((prev) => prev || new Date().toISOString().slice(0, 10));
@@ -737,6 +750,8 @@ export function PortalClient({
     sessionId?: string;
     status: AttendanceStatus;
     note: string;
+    signatureGrant?: string;
+    signatureDataUrl?: string;
   }) => {
     setBusy(true);
     try {
@@ -746,6 +761,21 @@ export function PortalClient({
         body: JSON.stringify(opts),
       });
       const json = await res.json();
+
+      if (res.status === 428 && json?.requireSignature) {
+        setShowScanner(false);
+        setPendingSignatureCheckIn({
+          sessionId: String(json.sessionId || opts.sessionId || ""),
+          sessionTitle: String(
+            json.sessionTitle || selectedSession?.title || "Kegiatan HMSI"
+          ),
+          signatureGrant: String(json.signatureGrant || ""),
+          status: opts.status,
+          note: opts.note,
+        });
+        return;
+      }
+
       if (!res.ok) throw new Error(json.error || "Gagal mencatat presensi.");
 
       const saved = json.entry as AttendanceEntry;
@@ -755,6 +785,7 @@ export function PortalClient({
       setCheckNote("");
       setCheckCode("");
       setShowScanner(false);
+      setPendingSignatureCheckIn(null);
 
       const lateSuffix =
         saved.lateMinutes > 0 ? ` (Terlambat ${saved.lateMinutes} menit)` : "";
@@ -789,7 +820,9 @@ export function PortalClient({
     e.preventDefault();
     const ok = await confirmAction({
       title: "Buat & Buka Sesi Absensi?",
-      message: `Sesi "${newSesTitle}" akan langsung dibuka dengan Barcode rotasi 30 detik dan batas terlambat ${newSesLateAfter} WIB.`,
+      message: `Sesi "${newSesTitle}" akan langsung dibuka dengan Barcode rotasi 30 detik${
+        newSesRequireSignature ? " + Wajib Tanda Tangan Digital" : ""
+      } dan batas terlambat ${newSesLateAfter} WIB.`,
       confirmLabel: "Buat Sesi",
       tone: "purple",
     });
@@ -809,6 +842,7 @@ export function PortalClient({
           endTime: newSesEnd,
           location: newSesLoc,
           sendNotification: newSesSendNotif,
+          requireSignature: newSesRequireSignature,
         }),
       });
       const json = await res.json();
@@ -835,6 +869,35 @@ export function PortalClient({
       }
     } catch (err) {
       showNotice("err", err instanceof Error ? err.message : "Gagal membuat sesi.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleToggleSignatureMode = async (session: AttendanceSession) => {
+    setBusy(true);
+    try {
+      const nextVal = !session.requireSignature;
+      const res = await fetch(`/api/absensi/${encodeURIComponent(session.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ requireSignature: nextVal }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Gagal mengubah mode tanda tangan.");
+      const updated = json.session as AttendanceSession;
+      setSessions((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+      showNotice(
+        "ok",
+        nextVal
+          ? `Mode Tanda Tangan Digital diaktifkan untuk "${updated.title}".`
+          : `Mode Tanda Tangan Digital dinonaktifkan untuk "${updated.title}".`
+      );
+    } catch (err) {
+      showNotice(
+        "err",
+        err instanceof Error ? err.message : "Gagal mengubah mode tanda tangan."
+      );
     } finally {
       setBusy(false);
     }
@@ -1199,17 +1262,21 @@ export function PortalClient({
     }
   };
 
-  const exportAttendanceXlsx = async () => {
+  const exportAttendanceXlsx = async (includeSignature: boolean) => {
     if (!selectedSession) return;
+    setExportMenuOpen(false);
     try {
       await exportSessionAttendanceXlsx({
         session: selectedSession,
         entries,
         pengurusList,
+        includeSignature,
       });
       showNotice(
         "ok",
-        `File Excel (.xlsx) absensi "${selectedSession.title}" berhasil diunduh.`
+        includeSignature
+          ? `File Excel (.xlsx) absensi "${selectedSession.title}" + Gambar TTD berhasil diunduh.`
+          : `File Excel (.xlsx) absensi "${selectedSession.title}" (Tanpa TTD) berhasil diunduh.`
       );
     } catch {
       showNotice("err", "Gagal membuat file Excel (.xlsx).");
@@ -1687,7 +1754,22 @@ export function PortalClient({
                     className="macos-input rounded-xl px-3.5 py-2.5 text-xs sm:col-span-2 lg:col-span-4"
                   />
 
-                  <label className="flex cursor-pointer items-center gap-2.5 rounded-2xl border border-violet-200/70 bg-violet-50/55 px-3.5 py-2.5 text-xs text-violet-950 sm:col-span-2 lg:col-span-4">
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-2xl border border-violet-200/70 bg-violet-50/55 px-3.5 py-2.5 text-xs text-violet-950 sm:col-span-2">
+                    <input
+                      type="checkbox"
+                      checked={newSesRequireSignature}
+                      onChange={(e) => setNewSesRequireSignature(e.target.checked)}
+                      className="h-4 w-4 rounded accent-violet-600"
+                    />
+                    <span>
+                      <strong className="font-bold">
+                        Pakai Tanda Tangan Digital
+                      </strong>{" "}
+                      (peserta wajib gores TTD langsung di layar saat presensi).
+                    </span>
+                  </label>
+
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-2xl border border-violet-200/70 bg-violet-50/55 px-3.5 py-2.5 text-xs text-violet-950 sm:col-span-2">
                     <input
                       type="checkbox"
                       checked={newSesSendNotif}
@@ -1696,9 +1778,9 @@ export function PortalClient({
                     />
                     <span>
                       <strong className="font-bold">
-                        Kirim Push & Notifikasi Otomatis
+                        Kirim Push &amp; Notifikasi Otomatis
                       </strong>{" "}
-                      ke peserta sesuai pilihan audience di atas (khusus jadwal yang akan datang).
+                      sesuai audience (khusus jadwal mendatang).
                     </span>
                   </label>
                 </div>
@@ -1936,6 +2018,18 @@ export function PortalClient({
                                 >
                                   {ses.isOpen ? "Dibuka" : "Ditutup"}
                                 </span>
+                                {ses.requireSignature && (
+                                  <span
+                                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                                      active
+                                        ? "bg-amber-300/25 text-amber-100"
+                                        : "bg-violet-100 text-violet-800"
+                                    }`}
+                                  >
+                                    <PenTool className="h-2.5 w-2.5" />
+                                    TTD
+                                  </span>
+                                )}
                               </div>
                             </div>
                             <h3 className="mt-2.5 text-sm font-bold leading-snug">
@@ -2033,9 +2127,23 @@ export function PortalClient({
                     <div className="liquid-glass rounded-3xl p-5 sm:p-6">
                       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-violet-200/50 pb-4">
                         <div>
-                          <span className="font-mono text-xs font-semibold text-violet-700">
-                            {selectedSession.type} · Bidang {selectedSession.bidang}
-                          </span>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-xs font-semibold text-violet-700">
+                              {selectedSession.type} · Bidang {selectedSession.bidang}
+                            </span>
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold ${
+                                selectedSession.requireSignature
+                                  ? "bg-violet-100 text-violet-800"
+                                  : "bg-slate-100 text-slate-600"
+                              }`}
+                            >
+                              <PenTool className="h-3 w-3" />
+                              {selectedSession.requireSignature
+                                ? "Wajib TTD Digital"
+                                : "Tanpa TTD"}
+                            </span>
+                          </div>
                           <h3 className="mt-1 text-lg font-bold text-slate-900">
                             {selectedSession.title}
                           </h3>
@@ -2047,7 +2155,24 @@ export function PortalClient({
                         </div>
 
                         {isAdminOrAbove && (
-                          <div className="flex flex-wrap gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => handleToggleSignatureMode(selectedSession)}
+                              className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                                selectedSession.requireSignature
+                                  ? "bg-violet-600/15 text-violet-900 border border-violet-300/80 hover:bg-violet-600/25"
+                                  : "liquid-glass-subtle text-slate-700 hover:bg-white"
+                              }`}
+                              title="Ubah kewajiban Tanda Tangan Digital pada sesi ini"
+                            >
+                              <PenTool className="h-3.5 w-3.5 text-violet-600" />
+                              {selectedSession.requireSignature
+                                ? "TTD: Aktif"
+                                : "TTD: Nonaktif"}
+                            </button>
+
                             <button
                               type="button"
                               onClick={() => handleToggleSession(selectedSession)}
@@ -2075,15 +2200,56 @@ export function PortalClient({
                               <AlertTriangle className="h-3.5 w-3.5" />
                               Tandai Belum Absen = Alpa ({sessionStats.belumAbsen})
                             </button>
-                            <button
-                              type="button"
-                              onClick={exportAttendanceXlsx}
-                              className="liquid-glass-subtle inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-white"
-                              title="Unduh Rekap Excel (.xlsx) lengkap dengan daftar hadir & ringkasan per bidang"
-                            >
-                              <FileSpreadsheet className="h-3.5 w-3.5" />
-                              Excel (.xlsx)
-                            </button>
+
+                            {/* Excel Export Dropdown: Dengan TTD vs Tanpa TTD */}
+                            <div className="relative">
+                              <button
+                                type="button"
+                                onClick={() => setExportMenuOpen((prev) => !prev)}
+                                className="liquid-glass-subtle inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-white"
+                                title="Unduh Rekap Excel (.xlsx) dengan pilihan memakai TTD atau tidak"
+                              >
+                                <FileSpreadsheet className="h-3.5 w-3.5" />
+                                Excel (.xlsx)
+                                <ChevronDown className="h-3.5 w-3.5" />
+                              </button>
+
+                              {exportMenuOpen && (
+                                <div className="absolute right-0 top-full z-40 mt-2 w-60 rounded-2xl liquid-glass-strong p-1.5 shadow-xl">
+                                  <button
+                                    type="button"
+                                    onClick={() => exportAttendanceXlsx(true)}
+                                    className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left text-xs hover:bg-white/75 transition-colors"
+                                  >
+                                    <PenTool className="mt-0.5 h-3.5 w-3.5 shrink-0 text-violet-600" />
+                                    <span>
+                                      <span className="block font-bold text-slate-900">
+                                        Excel + Gambar TTD
+                                      </span>
+                                      <span className="block text-[10px] text-slate-500">
+                                        Sertakan kolom tanda tangan asli (.xlsx)
+                                      </span>
+                                    </span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => exportAttendanceXlsx(false)}
+                                    className="mt-0.5 flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left text-xs hover:bg-white/75 transition-colors"
+                                  >
+                                    <FileSpreadsheet className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                                    <span>
+                                      <span className="block font-bold text-slate-900">
+                                        Excel Tanpa TTD
+                                      </span>
+                                      <span className="block text-[10px] text-slate-500">
+                                        Rekap tabel ringkas tanpa kolom TTD
+                                      </span>
+                                    </span>
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+
                             <button
                               type="button"
                               onClick={exportAttendanceCsv}
@@ -2281,26 +2447,43 @@ export function PortalClient({
                                     </span>
                                   </p>
                                 </div>
-                                <div className="text-right">
-                                  <span
-                                    className={`inline-block rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold ${STATUS_META[entry.status].badge}`}
-                                  >
-                                    {entry.status}
-                                    {entry.lateMinutes > 0
-                                      ? ` +${entry.lateMinutes}m`
-                                      : ""}
-                                  </span>
-                                  <p className="mt-0.5 font-mono text-[10px] text-slate-400">
-                                    {entry.checkedInAt
-                                      ? `${new Date(entry.checkedInAt).toLocaleTimeString(
-                                          "id-ID",
-                                          {
-                                            hour: "2-digit",
-                                            minute: "2-digit",
-                                          }
-                                        )} WIB`
-                                      : "Belum / Tidak Mengisi"}
-                                  </p>
+                                <div className="flex items-center gap-3">
+                                  {entry.signatureDataUrl && (
+                                    <div
+                                      title="Tanda Tangan Digital Tercatat"
+                                      className="rounded-xl border border-violet-200/80 bg-white qr-surface px-2 py-1 shadow-2xs"
+                                    >
+                                      <SmartImage
+                                        src={entry.signatureDataUrl}
+                                        alt={`TTD ${entry.nama}`}
+                                        width={84}
+                                        height={32}
+                                        unoptimized
+                                        className="h-8 w-20 object-contain"
+                                      />
+                                    </div>
+                                  )}
+                                  <div className="text-right">
+                                    <span
+                                      className={`inline-block rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold ${STATUS_META[entry.status].badge}`}
+                                    >
+                                      {entry.status}
+                                      {entry.lateMinutes > 0
+                                        ? ` +${entry.lateMinutes}m`
+                                        : ""}
+                                    </span>
+                                    <p className="mt-0.5 font-mono text-[10px] text-slate-400">
+                                      {entry.checkedInAt
+                                        ? `${new Date(entry.checkedInAt).toLocaleTimeString(
+                                            "id-ID",
+                                            {
+                                              hour: "2-digit",
+                                              minute: "2-digit",
+                                            }
+                                          )} WIB`
+                                        : "Belum / Tidak Mengisi"}
+                                    </p>
+                                  </div>
                                 </div>
                               </div>
                             ))}
@@ -3091,18 +3274,54 @@ export function PortalClient({
                   </p>
                 </div>
 
+                {checkInReceipt.entry.signatureDataUrl && (
+                  <div className="rounded-2xl border border-violet-200/80 bg-white qr-surface p-3 text-center">
+                    <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Tanda Tangan Digital Tercatat
+                    </p>
+                    <SmartImage
+                      src={checkInReceipt.entry.signatureDataUrl}
+                      alt={`Tanda tangan ${checkInReceipt.entry.nama}`}
+                      width={200}
+                      height={76}
+                      unoptimized
+                      className="mx-auto mt-1.5 h-16 w-48 object-contain"
+                    />
+                  </div>
+                )}
+
                 <button
                   type="button"
                   onClick={() => setCheckInReceipt(null)}
                   className="btn-purple-glass w-full rounded-full px-5 py-3 text-xs font-bold"
                 >
-                  Selesai & Tutup
+                  Selesai &amp; Tutup
                 </button>
               </div>
             </div>
           </div>,
           document.body
         )}
+
+      {/* MODAL GORES TANDA TANGAN DIGITAL PRESENSI (LIVE DRAWING) */}
+      <SignaturePadModal
+        open={Boolean(pendingSignatureCheckIn)}
+        sessionTitle={pendingSignatureCheckIn?.sessionTitle || "Presensi Kegiatan HMSI"}
+        participantName={currentUser.nama}
+        participantNpm={currentUser.npm}
+        busy={busy}
+        onCancel={() => setPendingSignatureCheckIn(null)}
+        onConfirm={(signatureDataUrl) => {
+          if (!pendingSignatureCheckIn) return;
+          submitCheckIn({
+            sessionId: pendingSignatureCheckIn.sessionId,
+            status: pendingSignatureCheckIn.status,
+            note: pendingSignatureCheckIn.note,
+            signatureGrant: pendingSignatureCheckIn.signatureGrant,
+            signatureDataUrl,
+          });
+        }}
+      />
 
       {/* FULLSCREEN PROJECTOR MODAL FOR 30-SECOND ROTATING ATTENDANCE BARCODE */}
       {typeof document !== "undefined" &&

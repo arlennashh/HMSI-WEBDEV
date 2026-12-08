@@ -106,6 +106,7 @@ export interface AttendanceEntry {
   method: CheckInMethod;
   checkedInAt: string;
   verifiedBy?: string;
+  signatureDataUrl?: string;
 }
 
 export type AttendanceScope = BidangCode | "SEMUA" | "PENGURUS";
@@ -124,6 +125,7 @@ export interface AttendanceSession {
   tokenCode: string;
   secretKey: string;
   isOpen: boolean;
+  requireSignature?: boolean;
   excludeCalon?: boolean;
   createdBy: string;
   createdByName: string;
